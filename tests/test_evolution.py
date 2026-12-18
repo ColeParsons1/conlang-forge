@@ -5,7 +5,8 @@ import sys
 import tempfile
 import unittest
 
-from conlang.evolution import build_ruleset, evolve, load_lexicon, load_ruleset
+from conlang.evolution import (build_ruleset, evolve, load_lexicon, load_ruleset,
+                               write_daughter_lexicons, LexEntry)
 from conlang.report import evolution_data, render_html
 from conlang.soundchange import apply_rules
 from conlang.phonotactics import Phonotactics
@@ -114,6 +115,29 @@ class EvolutionTests(unittest.TestCase):
         dead = evolve(rs, lex).unused_rules()
         self.assertEqual([(g, r.text) for g, r in dead["D"]], [(2, "x > h / _#")])
         self.assertEqual(evolve(rs, lex, generations=1).unused_rules(), {})
+
+    def test_daughter_lexicons_round_trip(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = write_daughter_lexicons(evo, os.path.join(tmp, "out"))
+            self.assertEqual([os.path.basename(p) for p in paths],
+                             ["Northwind.tsv", "Southmarch.tsv", "Eastreach.tsv"])
+            north = load_lexicon(paths[0], rs.inventory)
+            self.assertEqual([e.gloss for e in north], [e.gloss for e in lex])
+            self.assertEqual([e.root for e in north], [e.root for e in lex])
+            self.assertEqual(north[0].form, evo.lookup("father").reflexes["Northwind"].form)
+
+    def test_daughter_lexicon_skips_lost_words(self):
+        rs = build_ruleset("P", [{"name": "D", "generations": [["a > ∅"]]}])
+        lex = [LexEntry(g, g, f, rs.inventory.segment(f))
+               for g, f in (("one", "a"), ("two", "ta"))]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_daughter_lexicons(evolve(rs, lex), tmp)[0]
+            text = open(path, encoding="utf-8").read()
+            self.assertIn("two\ttwo\tt\n", text)
+            self.assertIn("# lost entirely: one", text)
+            self.assertEqual([e.gloss for e in load_lexicon(path)], ["two"])
 
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])

@@ -94,6 +94,22 @@ Options: `--gens N` applies only the first N generations (try `--gens 1`
 to see Grimm's law alone), `--lexicon FILE` swaps in another proto-lexicon,
 `--json FILE` dumps the full evolution data, `--all` prints every row.
 
+`--tsv-dir DIR` writes each daughter's lexicon as `DIR/<name>.tsv` in the
+same `gloss<TAB>root<TAB>form` format as the seed lexicon, keeping the proto
+roots. Feed one back in with `--lexicon` to evolve a daughter of a daughter:
+
+```
+$ python3 -m conlang evolve --rules rules/grimm.py --show 0 --tsv-dir out
+...
+wrote out/Northwind.tsv
+wrote out/Southmarch.tsv
+wrote out/Eastreach.tsv
+$ head -3 out/Eastreach.tsv
+# Eastreach lexicon, evolved from Proto-Aurelic: gloss<TAB>root<TAB>form
+father	pater	patar
+mother	maːter	maːtar
+```
+
 ### Trace one word
 
 ```

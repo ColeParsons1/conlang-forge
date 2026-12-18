@@ -234,6 +234,34 @@ class Evolution:
         return out
 
 
+def write_daughter_lexicons(evo, directory):
+    """Write each daughter's lexicon as <name>.tsv in the seed-lexicon format.
+
+    Roots are kept from the proto-language, so a daughter lexicon can seed
+    a further round of evolution (a daughter of a daughter) and cognates
+    still group correctly. Words reduced to nothing are left out, with a
+    comment line noting them. Returns the list of paths written.
+    """
+    os.makedirs(directory, exist_ok=True)
+    paths = []
+    for lang in evo.languages:
+        path = os.path.join(directory, "%s.tsv" % lang)
+        lost = []
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("# %s lexicon, evolved from %s: gloss<TAB>root<TAB>form\n"
+                     % (lang, evo.ruleset.proto))
+            for ety in evo.etymologies:
+                form = ety.reflexes[lang].form
+                if not form:
+                    lost.append(ety.gloss)
+                    continue
+                fh.write("%s\t%s\t%s\n" % (ety.gloss, ety.root, form))
+            if lost:
+                fh.write("# lost entirely: %s\n" % ", ".join(lost))
+        paths.append(path)
+    return paths
+
+
 def evolve(ruleset, lexicon, generations=None):
     """Run every lexicon entry through every daughter's first `generations`."""
     evo = Evolution(ruleset, lexicon, generations)

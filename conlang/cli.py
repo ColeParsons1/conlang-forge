@@ -11,7 +11,7 @@ import argparse
 import json
 import sys
 
-from .evolution import evolve, load_lexicon, load_ruleset
+from .evolution import evolve, load_lexicon, load_ruleset, write_daughter_lexicons
 from .phonemes import Inventory, SegmentError
 from .phonotactics import Phonotactics, PhonotacticsError
 from .report import evolution_data, write_html
@@ -63,6 +63,9 @@ def cmd_evolve(args):
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(evolution_data(evo), fh, ensure_ascii=False, indent=1, sort_keys=True)
         print("wrote %s" % args.json)
+    if args.tsv_dir:
+        for path in write_daughter_lexicons(evo, args.tsv_dir):
+            print("wrote %s" % path)
     return 0
 
 
@@ -148,6 +151,7 @@ def main(argv=None):
     e.add_argument("--gens", type=int, default=None, help="generations to apply")
     e.add_argument("--out", help="write an HTML report here")
     e.add_argument("--json", help="write the evolution data as JSON here")
+    e.add_argument("--tsv-dir", help="write each daughter's lexicon as <name>.tsv here")
     e.add_argument("--show", type=int, default=12, help="rows to print")
     e.add_argument("--all", action="store_true", help="print every row")
     e.set_defaults(func=cmd_evolve)
