@@ -278,6 +278,17 @@ class EvolutionTests(unittest.TestCase):
         # Limiting generations limits the pairs examined.
         self.assertTrue(all(e.generation == 1 for e in order_effects(rs, lex, 1)))
 
+    def test_report_includes_correspondences(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        data = evolution_data(evo)
+        self.assertEqual(data["correspondences"]["Northwind"]["first"]["d"], {"t": 9})
+        self.assertEqual(data["correspondences"]["Southmarch"]["last"]["m"],
+                         evo.correspondences("Southmarch", "last")["m"])
+        html = render_html(evo)
+        self.assertIn("Sound correspondences", html)
+        self.assertIn('id="corr-pos"', html)
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry

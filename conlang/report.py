@@ -43,6 +43,9 @@ def evolution_data(evo):
         "entries": entries,
         "cognates": cognates,
         "mergers": {lang: evo.mergers(lang) for lang in evo.languages},
+        "correspondences": {lang: {pos: evo.correspondences(lang, pos)
+                                   for pos in ("first", "last")}
+                            for lang in evo.languages},
     }
 
 
@@ -156,6 +159,12 @@ _PAGE = """<!DOCTYPE html>
   .count { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
   .gen { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-top: 8px; }
   .merge { color: var(--muted); }
+  table.corr { width: auto; min-width: 50%; }
+  table.corr tbody tr { cursor: default; }
+  .corr .n { color: var(--muted); font-size: 12px; margin: 0 10px 0 2px; }
+  .corr .minor { opacity: .6; }
+  select { background: var(--panel); color: var(--text); border: 1px solid var(--line);
+           border-radius: 4px; padding: 1px 4px; font-size: 14px; }
   footer { color: var(--muted); padding: 20px 32px; border-top: 1px solid var(--line); font-size: 13px; }
 </style>
 </head>
@@ -179,6 +188,12 @@ _PAGE = """<!DOCTYPE html>
   <h2>Cognate groups</h2>
   <p class="sub">Words that descend from the same proto root, across the proto-language and every daughter.</p>
   <div class="cognates" id="cognates"></div>
+  <h2>Sound correspondences</h2>
+  <p class="sub">How the <select id="corr-pos"><option value="first">first</option>
+    <option value="last">last</option></select> segment of each proto-form surfaces in each
+    daughter, most frequent reflex first. One dominant reflex per row is a regular sound change;
+    <span class="ipa">\u2205</span> means the segment was lost.</p>
+  <table class="corr"><thead id="corr-head"></thead><tbody id="corr-body"></tbody></table>
   <h2>Sound-change chains</h2>
   <p class="sub">Ordered rules per daughter and generation, with how many words each rule changed.</p>
   <div class="rules" id="rules"></div>
@@ -352,6 +367,42 @@ _PAGE = """<!DOCTYPE html>
       : "No homophone mergers."));
     rules.appendChild(card);
   });
+
+  var corrHead = document.getElementById("corr-head");
+  var hrow = el("tr");
+  hrow.appendChild(el("th", null, data.proto));
+  langs.forEach(function (n, i) { var th = el("th"); th.appendChild(langLabel(n, i)); hrow.appendChild(th); });
+  corrHead.appendChild(hrow);
+  function drawCorrespondences(pos) {
+    var body = document.getElementById("corr-body");
+    body.textContent = "";
+    var tables = langs.map(function (n) { return data.correspondences[n][pos]; });
+    var segs = Object.keys(tables[0]);
+    function total(seg) {
+      var row = tables[0][seg] || {};
+      return Object.keys(row).reduce(function (a, k) { return a + row[k]; }, 0);
+    }
+    segs.sort(function (a, b) { return total(b) - total(a) || (a < b ? -1 : 1); });
+    segs.forEach(function (seg) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "ipa proto", "*" + seg));
+      tables.forEach(function (t) {
+        var td = el("td", "ipa");
+        var row = t[seg] || {};
+        Object.keys(row).sort(function (a, b) { return row[b] - row[a] || (a < b ? -1 : 1); })
+          .forEach(function (k, j) {
+            var span = el("span", j ? "minor" : null, k);
+            td.appendChild(span);
+            td.appendChild(el("span", "n", "\u00d7" + row[k]));
+          });
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+  var corrPos = document.getElementById("corr-pos");
+  corrPos.addEventListener("change", function () { drawCorrespondences(corrPos.value); });
+  drawCorrespondences("first");
 
   if (data.entries.length) select(0);
 })();
