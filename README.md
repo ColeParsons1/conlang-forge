@@ -1,0 +1,258 @@
+# conlang-forge
+
+**Constructed-language toolkit: phoneme inventories, phonotactics, sound-change rules, daughter-language evolution.**
+
+conlang-forge is a pure-Python (standard library only) workbench for
+constructed languages and historical-linguistics experiments. Describe a
+proto-language's words, write ordered sound changes in the notation
+linguists use on whiteboards (`p > f / _V`), and watch a family of daughter
+languages emerge over several generations, with a full etymology for every
+word and cognate sets across the family. Results are rendered as a
+self-contained, searchable `lexicon.html`.
+
+The repository ships a Grimm's-law-flavoured family: **Proto-Aurelic**
+(75 seed words, PIE-flavoured) and three daughters:
+
+| Daughter   | Flavour | Signature changes |
+|------------|---------|-------------------|
+| Northwind  | Germanic | Grimm's law chain shift, Verner voicing, syncope, rhotacism |
+| Southmarch | Celtic/Italic | initial aspirates → f/h, p-loss *before* kʷ > p |
+| Eastreach  | Indo-Iranian | palatalization *before* the e/o → a merger, RUKI |
+
+```
+*pater  'father'   → Northwind faðer · Southmarch ater · Eastreach patar
+*bʰraːter 'brother' → Northwind broːðer · Southmarch fraːter · Eastreach braːtar
+*kentom 'hundred'  → Northwind xenθan · Southmarch kentu · Eastreach tʃantam
+```
+
+## Features implemented
+
+- **Feature-based IPA inventory** (`conlang/phonemes.py`): 59 phonemes
+  (stops including aspirates and labiovelars, fricatives, affricates,
+  sonorants, short and long vowels), each with place/manner/voice/aspiration
+  or height/backness/rounding/length features. Greedy longest-match
+  segmentation (`bʰraːter` → `bʰ r aː t e r`), natural-class selection and
+  feature shifting (`kʷ` + `[manner=fricative]` → `xʷ`).
+- **Phonotactics** (`conlang/phonotactics.py`): syllable templates with
+  optional parts (`(C)V(C)`, `SLV`), user classes, banned sequences,
+  geminate ban, syllable-count limits, dynamic-programming syllabification
+  with maximal onsets, and seeded, frequency-weighted word generation that
+  re-validates every word, so template violations are never emitted.
+- **Sound changes** (`conlang/soundchange.py`): the full
+  `target > replacement / environment // exception` notation with segments,
+  sequences, class letters, feature bundles, word boundaries `#`, deletion
+  `∅`, insertion (`∅ > e / #_sC`), parallel lists (`p t k > f θ x`),
+  class-to-class mapping (`T > F`), several environments (`/ #_, V_V`) and
+  exceptions (`// s_, T_`). Rules apply simultaneously across a word, so
+  contexts always read the input form.
+- **Evolution** (`conlang/evolution.py`): rule sets with any number of
+  daughters and generations, per-word stage records (form before and after
+  each generation plus every rule that fired), cognate sets grouped by proto
+  root, per-rule application counts and detection of homophone mergers.
+- **Report** (`conlang/report.py`): a single-file `lexicon.html` with a
+  filterable lexicon table, a click-through etymology panel showing every
+  intermediate form and rule, cognate-group cards and the sound-change
+  chains with fire counts. No external assets.
+- **CLI** (`conlang/cli.py`): `evolve`, `trace`, `apply` and `generate`.
+
+## Requirements
+
+- Python 3.9 or newer (developed against 3.9.6)
+- No third-party packages
+- Any modern browser to view `lexicon.html`
+
+## Usage
+
+```bash
+git clone https://github.com/ColeParsons1/conlang-forge.git
+cd conlang-forge
+python3 -m conlang evolve --rules rules/grimm.py --gens 3 --out lexicon.html
+```
+
+```
+gloss     Proto-Aurelic  Northwind  Southmarch  Eastreach
+---------------------------------------------------------
+father    *pater         faðer      ater        patar
+mother    *maːter        moːðer     maːter      maːtar
+brother   *bʰraːter      broːðer    fraːter     braːtar
+sister    *swesor        swerar     swesur      swasar
+daughter  *dʰugter       dukter     fugter      dugtar
+son       *sunus         sunu       hunus       hunuʃ
+ten       *dekom         teɣan      deku        dakam
+hundred   *kentom        xenθan     kentu       tʃantam
+two       *dwoː          twoː       dwoː        dwaː
+three     *trejes        θreje      trejes      trajah
+foot      *pods          fats       ods         padh
+on foot   *pedom         fetan      edu         padam
+... (63 more)
+
+75 proto words, 3 daughters, 3 generation(s), 64 cognate groups, 410 rule applications
+wrote lexicon.html
+```
+
+Options: `--gens N` applies only the first N generations (try `--gens 1`
+to see Grimm's law alone), `--lexicon FILE` swaps in another proto-lexicon,
+`--json FILE` dumps the full evolution data, `--all` prints every row.
+
+### Trace one word
+
+```
+$ python3 -m conlang trace --rules rules/grimm.py father
+'father'  Proto-Aurelic *pater  (root *pater)
+
+Northwind: pater > faθer > faðer > faðer
+  gen 1  p t k kʷ > f θ x xʷ // s_, T_, D_            pater > faθer
+  gen 2  f θ x s > β ð ɣ z / V_V                      faθer > faðer
+
+Southmarch: pater > pater > ater > ater
+  gen 2  p > ∅ / #_, V_V                              pater > ater
+
+Eastreach: pater > pater > patar > patar
+  gen 2  e o > a a                                    pater > patar
+```
+
+### Try a rule
+
+```
+$ python3 -m conlang apply "e > ∅ / VC_CV" aketa keta
+aketa > akta
+keta > keta
+```
+
+Chain several with `--rule`, and define classes with `--class "E=e i"`.
+
+### Generate fresh roots
+
+```
+$ python3 -m conlang generate --rules rules/grimm.py --count 6 --seed 7
+kalka          kal.ka
+tetpaprod      tet.pa.prod
+plaweprut      pla.we.prut
+kretmetrok     kret.me.trok
+rotprak        rot.prak
+blaktrue       blak.tru.e
+```
+
+## Viewing the report in a browser
+
+`lexicon.html` is committed, so you can look at it straight away:
+
+```bash
+python3 -m http.server 8000
+```
+
+then open http://localhost:8000/lexicon.html. Click any row to see the
+word's etymology in every daughter, generation by generation; type in the
+filter box to search glosses, roots and forms.
+
+## Sound-change notation
+
+```
+target > replacement / environment // exception
+```
+
+| Rule | Meaning |
+|------|---------|
+| `p > f / _V` | p becomes f before a vowel |
+| `k > tʃ / #_` | word-initial k becomes tʃ |
+| `s > ∅ / _#` | word-final s is deleted |
+| `e > ∅ / VC_CV` | e is lost between VC and CV (syncope) |
+| `t > d / V_V` | t voices between vowels |
+| `p t k > f θ x` | parallel mapping, unconditioned |
+| `T > F / V_` | class T maps member-by-member onto class F after vowels |
+| `bʰ dʰ > f / #_` | several targets, one replacement |
+| `ns > s` | a sequence target |
+| `[manner=stop,voice=voiceless] > [manner=fricative]` | feature-based change |
+| `∅ > e / #_sC` | insertion (prothesis) |
+| `p > ∅ / #_, V_V` | two environments, either may match |
+| `p t k kʷ > f θ x xʷ // s_, T_` | exceptions: not after s or another stop |
+
+`C` and `V` are built in; rule sets define more single-letter classes. `#` is
+a word boundary and `_` marks the position of the target.
+
+## Writing a rule set
+
+Rule sets are Python files (see `rules/grimm.py`):
+
+```python
+PROTO = "Proto-Aurelic"
+LEXICON = "../data/proto_lexicon.tsv"     # relative to this file
+CLASSES = {"T": "p t k kʷ", "D": "b d g gʷ", "A": "bʰ dʰ gʰ gʷʰ", "E": "e i eː iː"}
+DAUGHTERS = [
+    {"name": "Northwind",
+     "description": "Germanic-flavoured",
+     "generations": [
+         [("Grimm I", "p t k kʷ > f θ x xʷ // s_, T_, D_"),
+          ("Grimm II", "D > p t k kʷ"),
+          ("Grimm III", "A > b d g gʷ")],
+         [("Verner", "f θ x s > β ð ɣ z / V_V")],
+     ]},
+]
+PHONOTACTICS = {"templates": ["CV", "CVC", "V"], "classes": {...},
+                "banned": ["ji"], "syllables": [1, 3]}
+```
+
+The lexicon is a TSV of `gloss<TAB>root<TAB>form`; entries sharing a root
+(`carry`, `bearer`, `burden` from `*bʰer`) form one cognate group.
+
+## Library usage
+
+```python
+from conlang.evolution import load_ruleset, load_lexicon, evolve
+from conlang.soundchange import Rule
+
+print(Rule.parse("k > tʃ / #_").apply_word("kakak"))       # tʃakak
+
+rs = load_ruleset("rules/grimm.py")
+evo = evolve(rs, load_lexicon(rs.lexicon_path), generations=3)
+ety = evo.lookup("brother")
+print(ety.reflexes["Northwind"].chain())   # ['bʰraːter', 'braːθer', 'broːðer', 'broːðer']
+```
+
+## Why order matters
+
+Grimm's law is a chain shift. Applied in the historical order, each series
+moves one step:
+
+```
+p t k → f θ x      then   b d g → p t k      then   bʰ dʰ gʰ → b d g
+*bʰraːter → braːθer
+```
+
+Applied in reverse, every aspirate is fed all the way down the chain
+(bʰ → b → p → f), giving `fraːθer`. The same feeding/bleeding logic is
+why Southmarch loses p *before* turning kʷ into p (so `*kʷis` → `pis`
+keeps its new p), and why Eastreach palatalizes k before front vowels
+*before* merging e and o into a (`*kentom` → `tʃantam`, but
+`*kornu` → `karnu`). The test suite checks this explicitly.
+
+## Running the tests
+
+```
+$ python3 -m unittest discover -s tests -v
+...
+----------------------------------------------------------------------
+Ran 46 tests in 4.7s
+
+OK
+```
+
+Covers every notation form (including word boundaries, exceptions,
+insertion, feature bundles and simultaneous application), malformed rules,
+template expansion and syllabification, 3000 generated words with zero
+violations, seeded determinism, rule-order effects, etymology links that
+replay every stage, cognate grouping, the HTML report and the CLI (including
+a check that the committed `lexicon.html` is up to date).
+
+## Roadmap
+
+- Stress and suprasegmentals, so Verner's law can be stress-conditioned
+- Analogy and lexical replacement alongside regular sound change
+- Automatic correspondence tables and a naive comparative-method
+  reconstruction from daughter forms
+- Romanization/orthography profiles per daughter
+- Branching trees (daughters of daughters) instead of a flat family
+
+## License
+
+Released under the MIT License. See [LICENSE](LICENSE).
