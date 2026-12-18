@@ -339,6 +339,26 @@ sister   *swesor        swesor    swezor   swesor
 ... (71 more)
 ```
 
+A daughter can also replace words outright, the way real languages swap
+inherited words for borrowings or taboo coinages. Each entry in
+`"replacements"` is `(generation, gloss, new form, reason)`; after that
+generation's sound changes the word is swapped, later generations act on
+the new form, and the replaced word leaves its cognate set:
+
+```python
+{"name": "Lowmark", "parent": "Westmark",
+ "replacements": [(2, "dog", "rakka", "taboo replacement")],
+ "generations": [...]}
+```
+
+```
+$ python3 -m conlang trace --rules rules/tree.py dog
+...
+Lowmark: kwon > xwon > rakka
+  gen 1  p t k kʷ > f θ x xʷ // s_, T_, D_            kwon > xwon
+  gen 2  replaced: taboo replacement                  xwon > rakka
+```
+
 The lexicon is a TSV of `gloss<TAB>root<TAB>form`; entries sharing a root
 (`carry`, `bearer`, `burden` from `*bʰer`) form one cognate group.
 
@@ -394,7 +414,7 @@ a check that the committed `lexicon.html` is up to date).
 ## Roadmap
 
 - Stress and suprasegmentals, so Verner's law can be stress-conditioned
-- Analogy and lexical replacement alongside regular sound change
+- Analogy (paradigm levelling) alongside regular sound change
 - Full-word segment alignment for correspondence tables, then a naive
   comparative-method reconstruction from daughter forms
 

@@ -189,6 +189,48 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(evo1.lookup("ten").reflexes["Highmark"].form,
                          evo1.lookup("ten").reflexes["Westmark"].form)
 
+    def test_lexical_replacement(self):
+        rs = load_ruleset(os.path.join(ROOT, "rules", "tree.py"))
+        lex = load_lexicon(rs.lexicon_path, rs.inventory)
+        evo = evolve(rs, lex)
+        dog = evo.lookup("dog")
+        low = dog.reflexes["Lowmark"]
+        self.assertEqual(low.form, "rakka")
+        self.assertTrue(low.replaced)
+        self.assertEqual(low.stages[1].replaced, ("xwon", "taboo replacement"))
+        self.assertEqual(low.chain(), ["kwon", "xwon", "rakka"])
+        # Other daughters keep the inherited word.
+        self.assertFalse(dog.reflexes["Highmark"].replaced)
+        self.assertEqual(dog.reflexes["Highmark"].form, "xwon")
+        # The replacement drops out of the cognate set.
+        [kwon] = [c for c in evo.cognate_sets() if c.root == "kwon"]
+        self.assertNotIn("Lowmark", [m[0] for m in kwon.members])
+        self.assertIn("Highmark", [m[0] for m in kwon.members])
+        # Exported to the report data, only where it happened.
+        data = evolution_data(evo)
+        entry = [e for e in data["entries"] if e["gloss"] == "dog"][0]
+        self.assertEqual(entry["reflexes"]["Lowmark"]["stages"][1]["replaced"],
+                         {"regular": "xwon", "reason": "taboo replacement"})
+        self.assertNotIn("replaced", entry["reflexes"]["Highmark"]["stages"][1])
+        # Stopping before the replacement's generation leaves the word alone.
+        self.assertEqual(evolve(rs, lex, 1).lookup("dog").reflexes["Lowmark"].form, "xwon")
+
+    def test_replacement_inherited_and_validated(self):
+        lex = [LexEntry("dog", "kwon", "kwon", ["k", "w", "o", "n"])]
+        rs = build_ruleset("P", [
+            {"name": "A", "generations": [["k > x"]], "replacements": [(1, "dog", "hund")]},
+            {"name": "B", "parent": "A", "generations": [["u > o"]]},
+        ])
+        evo = evolve(rs, lex)
+        self.assertEqual(evo.lookup("dog").reflexes["B"].form, "hond")
+        with self.assertRaises(ValueError):   # generation out of range
+            build_ruleset("P", [{"name": "A", "generations": [["k > x"]],
+                                 "replacements": [(2, "dog", "hund")]}])
+        rs = build_ruleset("P", [{"name": "A", "generations": [["k > x"]],
+                                  "replacements": [(1, "cat", "kat")]}])
+        with self.assertRaises(ValueError):   # unknown gloss
+            evolve(rs, lex)
+
     def test_bad_parents(self):
         with self.assertRaises(ValueError):
             build_ruleset("P", [{"name": "B", "parent": "A", "generations": []},

@@ -194,6 +194,14 @@
           li.appendChild(document.createTextNode(" \u00a0" + f.before + " \u2192 " + (f.after || "\u2205")));
           ul.appendChild(li);
         });
+        if (st.replaced) {
+          var rep = el("li");
+          rep.appendChild(document.createTextNode("gen " + st.generation + ": replaced (" +
+            (st.replaced.reason || "lexical replacement") + ") \u00a0" +
+            (st.replaced.regular || "\u2205") + " \u2192 "));
+          rep.appendChild(el("b", "ipa", st.after || "\u2205"));
+          ul.appendChild(rep);
+        }
       });
       if (!ul.children.length) ul.appendChild(el("li", null, "no sound changes applied"));
       block.appendChild(ul);

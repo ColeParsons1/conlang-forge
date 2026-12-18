@@ -64,13 +64,16 @@ def load_lexicon(path, inventory=None):
 
 class Daughter:
     def __init__(self, name, generations, description="", romanization=None,
-                 parent=None, inherited=0):
+                 parent=None, inherited=0, replacements=None):
         self.name = name
         self.generations = generations   # list of lists of Rule (parent's first)
         self.description = description
         self.romanization = romanization or {}   # segment -> spelling
         self.parent = parent             # name of the parent daughter, or None
         self.inherited = inherited       # leading generations shared with the parent
+        # Lexical replacement: generation -> {gloss: (segs, reason)}. After that
+        # generation's sound changes, the word is swapped for a new one.
+        self.replacements = replacements or {}
 
     def lineage(self, ruleset):
         """Names from the proto-language down to this daughter."""
@@ -130,6 +133,7 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
                                  % (spec["name"], seg))
         parent_name = spec.get("parent")
         inherited = 0
+        replacements = {}
         if parent_name:
             # A daughter of a daughter: run the parent's whole chain first,
             # and start from the parent's spelling conventions.
@@ -140,8 +144,16 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
             inherited = len(parent.generations)
             generations = parent.generations + generations
             romanization = dict(parent.romanization, **romanization)
+            replacements = {g: dict(words) for g, words in parent.replacements.items()}
+        for item in spec.get("replacements", ()):
+            gen, gloss, form = item[0], item[1], item[2]
+            reason = item[3] if len(item) > 3 else ""
+            if not 1 <= gen <= len(generations):
+                raise ValueError("%s: replacement of %r names generation %d of %d"
+                                 % (spec["name"], gloss, gen, len(generations)))
+            replacements.setdefault(gen, {})[gloss] = (inventory.segment(form), reason)
         daughter = Daughter(spec["name"], generations, spec.get("description", ""),
-                            romanization, parent_name, inherited)
+                            romanization, parent_name, inherited, replacements)
         daughters.append(daughter)
         by_name[daughter.name] = daughter
     return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path,
@@ -168,13 +180,14 @@ def load_ruleset(path):
 class StageRecord:
     """One generation of one word in one daughter."""
 
-    __slots__ = ("generation", "before", "after", "fired")
+    __slots__ = ("generation", "before", "after", "fired", "replaced")
 
-    def __init__(self, generation, before, after, fired):
+    def __init__(self, generation, before, after, fired, replaced=None):
         self.generation = generation  # 1-based
         self.before = before          # segment lists
         self.after = after
         self.fired = fired            # list of (Rule, before, after)
+        self.replaced = replaced      # (regular outcome, reason) if the word was replaced
 
 
 class Reflex:
@@ -197,6 +210,11 @@ class Reflex:
 
     def rules_fired(self):
         return [rule for st in self.stages for (rule, _, _) in st.fired]
+
+    @property
+    def replaced(self):
+        """True if lexical replacement broke this word's line of descent."""
+        return any(st.replaced for st in self.stages)
 
 
 class Etymology:
@@ -262,7 +280,9 @@ class Evolution:
                 order.append(ety.root)
             groups[ety.root].append((self.ruleset.proto, ety.gloss, ety.proto))
             for lang in self.languages:
-                groups[ety.root].append((lang, ety.gloss, ety.reflexes[lang].form))
+                rx = ety.reflexes[lang]
+                if not rx.replaced:   # a replacement is not a cognate
+                    groups[ety.root].append((lang, ety.gloss, rx.form))
         return [CognateSet(root, groups[root]) for root in order]
 
     def unused_rules(self):
@@ -423,6 +443,13 @@ def write_daughter_lexicons(evo, directory):
 def evolve(ruleset, lexicon, generations=None):
     """Run every lexicon entry through every daughter's first `generations`."""
     evo = Evolution(ruleset, lexicon, generations)
+    glosses = {e.gloss for e in lexicon}
+    for daughter in ruleset.daughters:
+        for words in daughter.replacements.values():
+            for gloss in words:
+                if gloss not in glosses:
+                    raise ValueError("%s: replacement for unknown gloss %r"
+                                     % (daughter.name, gloss))
     for entry in lexicon:
         reflexes = {}
         for daughter in ruleset.daughters:
@@ -434,7 +461,12 @@ def evolve(ruleset, lexicon, generations=None):
             counts = evo.rule_counts[daughter.name]
             for number, rules in enumerate(gens, 1):
                 after, trace = apply_rules(rules, current)
-                stages.append(StageRecord(number, current, after, trace))
+                replaced = None
+                swap = daughter.replacements.get(number, {}).get(entry.gloss)
+                if swap is not None:
+                    replaced = ("".join(after), swap[1])
+                    after = list(swap[0])
+                stages.append(StageRecord(number, current, after, trace, replaced))
                 for rule, _, _ in trace:
                     counts[rule.text] = counts.get(rule.text, 0) + 1
                 current = after

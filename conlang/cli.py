@@ -176,6 +176,11 @@ def cmd_trace(args):
             for rule, before, after in st.fired:
                 print("  gen %d  %-44s %s > %s" % (st.generation, rule.text,
                                                    "".join(before), "".join(after) or "∅"))
+            if st.replaced:
+                regular, reason = st.replaced
+                print("  gen %d  %-44s %s > %s" % (st.generation,
+                                                   "replaced: " + (reason or "lexical replacement"),
+                                                   regular or "∅", "".join(st.after) or "∅"))
     return 0
 
 

@@ -3,7 +3,7 @@
 Proto-Aurelic > Westmark, which undergoes Grimm's law. Westmark then splits:
 
 * Lowmark  - inherits Westmark's chain, then voices fricatives between vowels
-             and loses final vowels.
+             and loses final vowels; it also replaces two inherited words.
 * Highmark - inherits Westmark's chain, then shifts its fricatives
              ("High German"-style) and turns final m into n.
 
@@ -39,6 +39,13 @@ DAUGHTERS = [
         "name": "Lowmark",
         "parent": "Westmark",
         "description": "Westmark's child: fricative voicing and apocope.",
+        # Lexical replacement: after generation 2 the inherited words for
+        # "dog" and "horse" are swapped for new coinages. Replaced words drop
+        # out of their cognate sets.
+        "replacements": [
+            (2, "dog", "rakka", "taboo replacement"),
+            (2, "horse", "mear", "borrowing"),
+        ],
         "generations": [
             [
                 ("Fricatives voice between vowels", "f θ x s > v ð ɣ z / V_V"),

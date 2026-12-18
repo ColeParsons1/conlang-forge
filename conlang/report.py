@@ -30,14 +30,7 @@ def evolution_data(evo):
                 "form": rx.form,
                 "spelling": evo.spelling(ety, lang),
                 "chain": rx.chain(),
-                "stages": [{
-                    "generation": st.generation,
-                    "before": "".join(st.before),
-                    "after": "".join(st.after),
-                    "fired": [{"name": r.name, "text": r.text,
-                               "before": "".join(b), "after": "".join(a)}
-                              for (r, b, a) in st.fired],
-                } for st in rx.stages],
+                "stages": [_stage_data(st) for st in rx.stages],
             }
         entries.append({"gloss": ety.gloss, "root": ety.root, "proto": ety.proto,
                         "reflexes": reflexes})
@@ -51,6 +44,20 @@ def evolution_data(evo):
         "cognates": cognates,
         "mergers": {lang: evo.mergers(lang) for lang in evo.languages},
     }
+
+
+def _stage_data(st):
+    out = {
+        "generation": st.generation,
+        "before": "".join(st.before),
+        "after": "".join(st.after),
+        "fired": [{"name": r.name, "text": r.text,
+                   "before": "".join(b), "after": "".join(a)}
+                  for (r, b, a) in st.fired],
+    }
+    if st.replaced:
+        out["replaced"] = {"regular": st.replaced[0], "reason": st.replaced[1]}
+    return out
 
 
 def write_csv(evo, path):
@@ -287,6 +294,14 @@ _PAGE = """<!DOCTYPE html>
           li.appendChild(document.createTextNode(" \\u00a0" + f.before + " \\u2192 " + (f.after || "\\u2205")));
           ul.appendChild(li);
         });
+        if (st.replaced) {
+          var rep = el("li");
+          rep.appendChild(document.createTextNode("gen " + st.generation + ": replaced (" +
+            (st.replaced.reason || "lexical replacement") + ") \\u00a0" +
+            (st.replaced.regular || "\\u2205") + " \\u2192 "));
+          rep.appendChild(el("b", "ipa", st.after || "\\u2205"));
+          ul.appendChild(rep);
+        }
       });
       if (!ul.children.length) ul.appendChild(el("li", null, "no sound changes applied"));
       block.appendChild(ul);
