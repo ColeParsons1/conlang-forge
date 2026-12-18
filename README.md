@@ -250,6 +250,22 @@ PHONOTACTICS = {"templates": ["CV", "CVC", "V"], "classes": {...},
                 "banned": ["ji"], "syllables": [1, 3]}
 ```
 
+A daughter with `"parent": "<name>"` is a daughter of a daughter: it runs
+its parent's whole chain first, then its own generations, and starts from
+the parent's romanization. `rules/tree.py` splits Westmark into Lowmark and
+Highmark this way:
+
+```
+$ python3 -m conlang evolve --rules rules/tree.py --show 4
+gloss    Proto-Aurelic  Westmark  Lowmark  Highmark
+---------------------------------------------------
+father   *pater         faθer     faðer    faθer
+mother   *maːter        maːθer    maːðer   maːθer
+brother  *bʰraːter      braːθer   braːðer  braːθer
+sister   *swesor        swesor    swezor   swesor
+... (71 more)
+```
+
 The lexicon is a TSV of `gloss<TAB>root<TAB>form`; entries sharing a root
 (`carry`, `bearer`, `burden` from `*bʰer`) form one cognate group.
 
@@ -308,7 +324,6 @@ a check that the committed `lexicon.html` is up to date).
 - Analogy and lexical replacement alongside regular sound change
 - Automatic correspondence tables and a naive comparative-method
   reconstruction from daughter forms
-- Branching trees (daughters of daughters) instead of a flat family
 
 ## License
 

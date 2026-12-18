@@ -157,6 +157,41 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(data["entries"][0]["reflexes"]["Northwind"]["spelling"], "faðer")
         self.assertEqual(data["languages"][2]["romanization"]["ʃ"], "ṣ")
 
+    def test_branching_daughters(self):
+        rs = load_ruleset(os.path.join(ROOT, "rules", "tree.py"))
+        lex = load_lexicon(rs.lexicon_path, rs.inventory)
+        west, low, high = rs.daughters
+        self.assertEqual((low.parent, low.inherited, len(low.generations)), ("Westmark", 1, 2))
+        self.assertIs(low.generations[0], west.generations[0])
+        self.assertEqual(high.lineage(rs), ["Proto-Aurelic", "Westmark", "Highmark"])
+        # Romanization is inherited and can be extended.
+        self.assertEqual(high.romanization["θ"], "th")
+        self.assertEqual(high.romanization["ts"], "z")
+        evo = evolve(rs, lex)
+        for ety in evo.etymologies:
+            west_rx = ety.reflexes["Westmark"]
+            for child in ("Lowmark", "Highmark"):
+                rx = ety.reflexes[child]
+                # The child's chain passes through the parent's final form.
+                self.assertEqual(rx.chain()[:2], west_rx.chain(), ety.gloss)
+        father = evo.lookup("father")
+        self.assertEqual(father.reflexes["Westmark"].form, "faθer")
+        self.assertEqual(father.reflexes["Lowmark"].form, "faðer")
+        self.assertEqual(evo.spelling(father, "Lowmark"), "fadher")
+        self.assertEqual(evo.lookup("ten").reflexes["Highmark"].form, "tsexon")
+        # --gens 1 stops every branch at the split.
+        evo1 = evolve(rs, lex, generations=1)
+        self.assertEqual(evo1.lookup("ten").reflexes["Highmark"].form,
+                         evo1.lookup("ten").reflexes["Westmark"].form)
+
+    def test_bad_parents(self):
+        with self.assertRaises(ValueError):
+            build_ruleset("P", [{"name": "B", "parent": "A", "generations": []},
+                                {"name": "A", "generations": []}])
+        with self.assertRaises(ValueError):
+            build_ruleset("P", [{"name": "A", "generations": []},
+                                {"name": "A", "generations": []}])
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry

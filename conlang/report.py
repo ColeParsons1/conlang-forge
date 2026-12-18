@@ -15,6 +15,9 @@ def evolution_data(evo):
             "name": d.name,
             "description": d.description,
             "romanization": d.romanization,
+            "parent": d.parent,
+            "inherited": d.inherited,
+            "lineage": d.lineage(rs),
             "generations": [[{"name": r.name, "text": r.text, "count": counts.get(r.text, 0)}
                              for r in rules] for rules in gens],
         })
@@ -179,7 +182,8 @@ _PAGE = """<!DOCTYPE html>
     var item = el("span");
     var sw = el("span", "sw"); sw.style.background = colors[i % colors.length];
     item.appendChild(sw);
-    item.appendChild(document.createTextNode(l.name + " - " + l.description));
+    item.appendChild(document.createTextNode(l.name + (l.parent ? " (from " + l.parent + ")" : "") +
+                                             " - " + l.description));
     legend.appendChild(item);
   });
 
@@ -290,7 +294,8 @@ _PAGE = """<!DOCTYPE html>
     var card = el("div", "card");
     card.appendChild(langLabel(l.name, i));
     l.generations.forEach(function (g, gi) {
-      card.appendChild(el("div", "gen", "Generation " + (gi + 1)));
+      card.appendChild(el("div", "gen", "Generation " + (gi + 1) +
+                          (gi < l.inherited ? " (inherited from " + l.parent + ")" : "")));
       var ol = el("ol");
       g.forEach(function (r) {
         var li = el("li");

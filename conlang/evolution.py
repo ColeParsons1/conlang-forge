@@ -63,11 +63,23 @@ def load_lexicon(path, inventory=None):
 
 
 class Daughter:
-    def __init__(self, name, generations, description="", romanization=None):
+    def __init__(self, name, generations, description="", romanization=None,
+                 parent=None, inherited=0):
         self.name = name
-        self.generations = generations   # list of lists of Rule
+        self.generations = generations   # list of lists of Rule (parent's first)
         self.description = description
         self.romanization = romanization or {}   # segment -> spelling
+        self.parent = parent             # name of the parent daughter, or None
+        self.inherited = inherited       # leading generations shared with the parent
+
+    def lineage(self, ruleset):
+        """Names from the proto-language down to this daughter."""
+        chain = [self.name]
+        node = self
+        while node.parent:
+            node = ruleset.daughter(node.parent)
+            chain.append(node.name)
+        return [ruleset.proto] + chain[::-1]
 
     def spell(self, segs):
         """Romanize a segment list with this daughter's orthography profile.
@@ -88,12 +100,21 @@ class RuleSet:
         self.phonotactics = phonotactics
         self.path = path
 
+    def daughter(self, name):
+        for d in self.daughters:
+            if d.name == name:
+                return d
+        raise KeyError(name)
+
 
 def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
                   phonotactics=None, path=None, inventory=None):
     inventory = inventory or Inventory()
     daughters = []
+    by_name = {}
     for spec in daughters_spec:
+        if spec["name"] in by_name:
+            raise ValueError("duplicate daughter name %r" % spec["name"])
         generations = []
         for gen in spec["generations"]:
             rules = []
@@ -106,8 +127,22 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
             if seg not in inventory:
                 raise ValueError("%s: romanization key %r is not a known segment"
                                  % (spec["name"], seg))
-        daughters.append(Daughter(spec["name"], generations, spec.get("description", ""),
-                                  romanization))
+        parent_name = spec.get("parent")
+        inherited = 0
+        if parent_name:
+            # A daughter of a daughter: run the parent's whole chain first,
+            # and start from the parent's spelling conventions.
+            if parent_name not in by_name:
+                raise ValueError("%s: parent %r must be listed before it"
+                                 % (spec["name"], parent_name))
+            parent = by_name[parent_name]
+            inherited = len(parent.generations)
+            generations = parent.generations + generations
+            romanization = dict(parent.romanization, **romanization)
+        daughter = Daughter(spec["name"], generations, spec.get("description", ""),
+                            romanization, parent_name, inherited)
+        daughters.append(daughter)
+        by_name[daughter.name] = daughter
     return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path)
 
 
@@ -202,10 +237,7 @@ class Evolution:
         return [d.name for d in self.ruleset.daughters]
 
     def daughter(self, language):
-        for d in self.ruleset.daughters:
-            if d.name == language:
-                return d
-        raise KeyError(language)
+        return self.ruleset.daughter(language)
 
     def spelling(self, ety, language):
         """The romanized spelling of one reflex."""
