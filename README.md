@@ -127,6 +127,21 @@ Eastreach: pater > pater > patar > patar
   gen 2  e o > a a                                    pater > patar
 ```
 
+`--form` traces any proto-form through the rule set, whether or not it is in
+the lexicon (a leading `*` is optional):
+
+```
+$ python3 -m conlang trace --rules rules/grimm.py --form kʷetwores
+'(ad hoc)'  Proto-Aurelic *kʷetwores  (root *kʷetwores)
+
+Northwind: kʷetwores > xʷeθwores > xʷeθwares > heθware
+  gen 1  p t k kʷ > f θ x xʷ // s_, T_, D_            kʷetwores > xʷeθwores
+  gen 2  o > a                                        xʷeθwores > xʷeθwares
+  gen 3  s > ∅ / V_#                                  xʷeθwares > xʷeθware
+  gen 3  xʷ > h / #_                                  xʷeθware > heθware
+...
+```
+
 ### Try a rule
 
 ```

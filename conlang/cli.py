@@ -2,6 +2,7 @@
 
     python3 -m conlang evolve --rules rules/grimm.py --gens 3 --out lexicon.html
     python3 -m conlang trace --rules rules/grimm.py father
+    python3 -m conlang trace --rules rules/grimm.py --form kʷetwores
     python3 -m conlang apply "p > f / _V" pater apa
     python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7
     python3 -m conlang check --rules rules/grimm.py
@@ -11,7 +12,8 @@ import argparse
 import json
 import sys
 
-from .evolution import evolve, load_lexicon, load_ruleset, write_daughter_lexicons
+from .evolution import (LexEntry, evolve, load_lexicon, load_ruleset,
+                        write_daughter_lexicons)
 from .phonemes import Inventory, SegmentError
 from .phonotactics import Phonotactics, PhonotacticsError
 from .report import evolution_data, write_html
@@ -92,13 +94,25 @@ def cmd_check(args):
 
 
 def cmd_trace(args):
-    rs, lexicon = _load(args)
-    evo = evolve(rs, lexicon, args.gens)
-    try:
-        ety = evo.lookup(args.gloss)
-    except KeyError:
-        print("no gloss %r in the lexicon" % args.gloss, file=sys.stderr)
-        return 1
+    if (args.gloss is None) == (args.form is None):
+        print("conlang: give a gloss from the lexicon or --form, not both",
+              file=sys.stderr)
+        return 2
+    if args.form is not None:
+        # An ad-hoc proto-form: no lexicon needed.
+        rs = load_ruleset(args.rules)
+        form = args.form.lstrip("*")
+        lexicon = [LexEntry("(ad hoc)", form, form, rs.inventory.segment(form))]
+        evo = evolve(rs, lexicon, args.gens)
+        ety = evo.etymologies[0]
+    else:
+        rs, lexicon = _load(args)
+        evo = evolve(rs, lexicon, args.gens)
+        try:
+            ety = evo.lookup(args.gloss)
+        except KeyError:
+            print("no gloss %r in the lexicon" % args.gloss, file=sys.stderr)
+            return 1
     print("'%s'  %s *%s  (root *%s)" % (ety.gloss, rs.proto, ety.proto, ety.root))
     for lang in evo.languages:
         rx = ety.reflexes[lang]
@@ -157,7 +171,8 @@ def main(argv=None):
     e.set_defaults(func=cmd_evolve)
 
     t = sub.add_parser("trace", help="show one word's full etymology")
-    t.add_argument("gloss")
+    t.add_argument("gloss", nargs="?", help="a gloss from the lexicon")
+    t.add_argument("--form", help="trace an ad-hoc proto-form instead, e.g. --form bʰero")
     t.add_argument("--rules", required=True)
     t.add_argument("--lexicon")
     t.add_argument("--gens", type=int, default=None)

@@ -191,6 +191,17 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("apply", "k > tʃ / #_", "kakak")
         self.assertIn("kakak > tʃakak", proc.stdout)
 
+    def test_trace_ad_hoc_form(self):
+        proc = self.run_cli("trace", "--rules", "rules/grimm.py", "--form", "*pater")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        # Same chain as the lexicon entry for "father".
+        self.assertIn("pater > faθer > faðer > faðer", proc.stdout)
+        self.assertIn("(ad hoc)", proc.stdout)
+        proc = self.run_cli("trace", "--rules", "rules/grimm.py", "father", "--form", "pater")
+        self.assertEqual(proc.returncode, 2)
+        proc = self.run_cli("trace", "--rules", "rules/grimm.py")
+        self.assertEqual(proc.returncode, 2)
+
     def test_generate(self):
         proc = self.run_cli("generate", "--rules", "rules/grimm.py", "--count", "5", "--seed", "2")
         self.assertEqual(proc.returncode, 0, proc.stderr)
