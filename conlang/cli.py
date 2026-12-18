@@ -1,0 +1,161 @@
+"""Command line interface.
+
+    python3 -m conlang evolve --rules rules/grimm.py --gens 3 --out lexicon.html
+    python3 -m conlang trace --rules rules/grimm.py father
+    python3 -m conlang apply "p > f / _V" pater apa
+    python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7
+"""
+
+import argparse
+import json
+import sys
+
+from .evolution import evolve, load_lexicon, load_ruleset
+from .phonemes import Inventory, SegmentError
+from .phonotactics import Phonotactics, PhonotacticsError
+from .report import evolution_data, write_html
+from .soundchange import Rule, RuleError
+
+
+def _load(args):
+    rs = load_ruleset(args.rules)
+    lexicon_path = args.lexicon or rs.lexicon_path
+    if not lexicon_path:
+        raise ValueError("no lexicon: pass --lexicon or set LEXICON in the rule file")
+    return rs, load_lexicon(lexicon_path, rs.inventory)
+
+
+def cmd_evolve(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    langs = evo.languages
+    shown = evo.etymologies if args.all else evo.etymologies[:args.show]
+    gw = max([len("gloss")] + [len(e.gloss) for e in shown]) + 2
+    cols = [rs.proto] + langs
+    widths = [max([len(c)] + [len(e.proto) + 1 for e in shown]) + 2 if i == 0 else
+              max([len(c)] + [len(e.reflexes[c].form) for e in shown]) + 2
+              for i, c in enumerate(cols)]
+    header = "gloss".ljust(gw) + "".join(c.ljust(w) for c, w in zip(cols, widths))
+    print(header.rstrip())
+    print("-" * len(header.rstrip()))
+    for ety in shown:
+        cells = ["*" + ety.proto] + [ety.reflexes[n].form or "∅" for n in langs]
+        print((ety.gloss.ljust(gw) + "".join(c.ljust(w) for c, w in zip(cells, widths))).rstrip())
+    if len(shown) < len(evo.etymologies):
+        print("... (%d more)" % (len(evo.etymologies) - len(shown)))
+    print()
+    total = sum(sum(c.values()) for c in evo.rule_counts.values())
+    print("%d proto words, %d daughters, %d generation(s), %d cognate groups, "
+          "%d rule applications" % (len(lexicon), len(langs),
+                                    args.gens if args.gens is not None else
+                                    max(len(d.generations) for d in rs.daughters),
+                                    len(evo.cognate_sets()), total))
+    for n in langs:
+        merged = evo.mergers(n)
+        if merged:
+            print("  %s mergers: %s" % (n, "; ".join("%s (%s)" % (f, ", ".join(g))
+                                                     for f, g in sorted(merged.items()))))
+    if args.out:
+        write_html(evo, args.out)
+        print("wrote %s" % args.out)
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as fh:
+            json.dump(evolution_data(evo), fh, ensure_ascii=False, indent=1, sort_keys=True)
+        print("wrote %s" % args.json)
+    return 0
+
+
+def cmd_trace(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    try:
+        ety = evo.lookup(args.gloss)
+    except KeyError:
+        print("no gloss %r in the lexicon" % args.gloss, file=sys.stderr)
+        return 1
+    print("'%s'  %s *%s  (root *%s)" % (ety.gloss, rs.proto, ety.proto, ety.root))
+    for lang in evo.languages:
+        rx = ety.reflexes[lang]
+        print("\n%s: %s" % (lang, " > ".join(rx.chain())))
+        for st in rx.stages:
+            for rule, before, after in st.fired:
+                print("  gen %d  %-44s %s > %s" % (st.generation, rule.text,
+                                                   "".join(before), "".join(after) or "∅"))
+    return 0
+
+
+def cmd_apply(args):
+    inv = Inventory()
+    classes = dict(c.split("=", 1) for c in args.cls) if args.cls else None
+    rules = [Rule.parse(r, inv, classes) for r in args.rule]
+    for word in args.words:
+        segs = inv.segment(word)
+        steps = [word]
+        for rule in rules:
+            segs = rule.apply(segs)
+            steps.append("".join(segs) or "∅")
+        print(" > ".join(steps))
+    return 0
+
+
+def cmd_generate(args):
+    rs = load_ruleset(args.rules)
+    spec = rs.phonotactics
+    if not spec:
+        print("rule file defines no PHONOTACTICS", file=sys.stderr)
+        return 1
+    ph = Phonotactics(spec["templates"], classes=spec.get("classes"),
+                      banned=spec.get("banned"), syllables=tuple(spec.get("syllables", (1, 3))),
+                      inventory=rs.inventory)
+    words = ph.generate_words(args.count, seed=args.seed)
+    for w in words:
+        sylls = ph.syllabify(rs.inventory.segment(w))
+        print("%-14s %s" % (w, ".".join("".join(s) for s in sylls)))
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="python3 -m conlang",
+                                description="Constructed-language toolkit")
+    sub = p.add_subparsers(dest="command")
+
+    e = sub.add_parser("evolve", help="evolve a proto-lexicon into daughter languages")
+    e.add_argument("--rules", required=True, help="rule-set Python file")
+    e.add_argument("--lexicon", help="TSV lexicon (default: LEXICON from the rule file)")
+    e.add_argument("--gens", type=int, default=None, help="generations to apply")
+    e.add_argument("--out", help="write an HTML report here")
+    e.add_argument("--json", help="write the evolution data as JSON here")
+    e.add_argument("--show", type=int, default=12, help="rows to print")
+    e.add_argument("--all", action="store_true", help="print every row")
+    e.set_defaults(func=cmd_evolve)
+
+    t = sub.add_parser("trace", help="show one word's full etymology")
+    t.add_argument("gloss")
+    t.add_argument("--rules", required=True)
+    t.add_argument("--lexicon")
+    t.add_argument("--gens", type=int, default=None)
+    t.set_defaults(func=cmd_trace)
+
+    a = sub.add_parser("apply", help="apply ad-hoc rules to words")
+    a.add_argument("rule", action="append", help="a rule, e.g. \"p > f / _V\"")
+    a.add_argument("words", nargs="+")
+    a.add_argument("--rule", dest="rule", action="append", help="additional rules, in order")
+    a.add_argument("--class", dest="cls", action="append",
+                   help="define a class, e.g. --class \"E=e i\"")
+    a.set_defaults(func=cmd_apply)
+
+    g = sub.add_parser("generate", help="generate words from the rule file's phonotactics")
+    g.add_argument("--rules", required=True)
+    g.add_argument("--count", type=int, default=20)
+    g.add_argument("--seed", type=int, default=0)
+    g.set_defaults(func=cmd_generate)
+
+    args = p.parse_args(argv)
+    if args.command is None:
+        p.print_help()
+        return 2
+    try:
+        return args.func(args)
+    except (RuleError, SegmentError, PhonotacticsError, ValueError, OSError) as err:
+        print("conlang: %s" % err, file=sys.stderr)
+        return 1

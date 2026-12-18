@@ -1,0 +1,241 @@
+"""Daughter-language evolution: rule chains over generations.
+
+A *rule set* describes a proto-language and its daughters. Each daughter
+has a list of generations, and each generation is an ordered list of
+sound changes. Evolving a proto-lexicon runs every word through each
+daughter's generations in order, recording every intermediate form and
+every rule that fired, so each daughter word carries a complete
+etymology back to its proto-form. Words that share a proto root form a
+cognate set across the whole family.
+
+Rule sets are plain Python files (see rules/grimm.py)::
+
+    PROTO = "Proto-Aurelic"
+    LEXICON = "../data/proto_lexicon.tsv"      # relative to the rule file
+    CLASSES = {"E": "e i eː iː"}
+    DAUGHTERS = [
+        {"name": "Northwind",
+         "generations": [
+             [("Grimm I", "p t k kʷ > f θ x xʷ // s_, T_"), ...],
+             ...]},
+    ]
+"""
+
+import importlib.util
+import os
+
+from .phonemes import Inventory
+from .soundchange import Rule, apply_rules
+
+
+class LexEntry:
+    __slots__ = ("gloss", "root", "form", "segs")
+
+    def __init__(self, gloss, root, form, segs):
+        self.gloss = gloss
+        self.root = root
+        self.form = form
+        self.segs = segs
+
+    def __repr__(self):
+        return "LexEntry(%r, *%s)" % (self.gloss, self.form)
+
+
+def load_lexicon(path, inventory=None):
+    """Read a TSV lexicon: gloss, root, form (lines starting with # ignored)."""
+    inventory = inventory or Inventory()
+    entries = []
+    seen = set()
+    with open(path, "r", encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, 1):
+            line = line.rstrip("\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            parts = [p.strip() for p in line.split("\t")]
+            if len(parts) != 3:
+                raise ValueError("%s:%d: expected gloss<TAB>root<TAB>form" % (path, lineno))
+            gloss, root, form = parts
+            if gloss in seen:
+                raise ValueError("%s:%d: duplicate gloss %r" % (path, lineno, gloss))
+            seen.add(gloss)
+            entries.append(LexEntry(gloss, root, form, inventory.segment(form)))
+    return entries
+
+
+class Daughter:
+    def __init__(self, name, generations, description=""):
+        self.name = name
+        self.generations = generations   # list of lists of Rule
+        self.description = description
+
+
+class RuleSet:
+    def __init__(self, proto, daughters, classes=None, lexicon_path=None,
+                 inventory=None, phonotactics=None, path=None):
+        self.proto = proto
+        self.daughters = daughters
+        self.classes = classes or {}
+        self.lexicon_path = lexicon_path
+        self.inventory = inventory or Inventory()
+        self.phonotactics = phonotactics
+        self.path = path
+
+
+def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
+                  phonotactics=None, path=None, inventory=None):
+    inventory = inventory or Inventory()
+    daughters = []
+    for spec in daughters_spec:
+        generations = []
+        for gen in spec["generations"]:
+            rules = []
+            for item in gen:
+                name, text = item if isinstance(item, (tuple, list)) else (None, item)
+                rules.append(Rule.parse(text, inventory, classes, name=name))
+            generations.append(rules)
+        daughters.append(Daughter(spec["name"], generations, spec.get("description", "")))
+    return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path)
+
+
+def load_ruleset(path):
+    """Import a rule-set Python file and build a RuleSet from it."""
+    spec = importlib.util.spec_from_file_location("conlang_rules", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    lexicon = getattr(module, "LEXICON", None)
+    if lexicon is not None and not os.path.isabs(lexicon):
+        lexicon = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(path)),
+                                                lexicon))
+    return build_ruleset(module.PROTO, module.DAUGHTERS,
+                         classes=getattr(module, "CLASSES", None),
+                         lexicon_path=lexicon,
+                         phonotactics=getattr(module, "PHONOTACTICS", None),
+                         path=path)
+
+
+class StageRecord:
+    """One generation of one word in one daughter."""
+
+    __slots__ = ("generation", "before", "after", "fired")
+
+    def __init__(self, generation, before, after, fired):
+        self.generation = generation  # 1-based
+        self.before = before          # segment lists
+        self.after = after
+        self.fired = fired            # list of (Rule, before, after)
+
+
+class Reflex:
+    __slots__ = ("language", "segs", "stages")
+
+    def __init__(self, language, segs, stages):
+        self.language = language
+        self.segs = segs
+        self.stages = stages
+
+    @property
+    def form(self):
+        return "".join(self.segs)
+
+    def chain(self):
+        """Forms from the proto-form through every generation."""
+        if not self.stages:
+            return []
+        return ["".join(self.stages[0].before)] + ["".join(s.after) for s in self.stages]
+
+    def rules_fired(self):
+        return [rule for st in self.stages for (rule, _, _) in st.fired]
+
+
+class Etymology:
+    __slots__ = ("entry", "reflexes")
+
+    def __init__(self, entry, reflexes):
+        self.entry = entry
+        self.reflexes = reflexes   # daughter name -> Reflex
+
+    @property
+    def gloss(self):
+        return self.entry.gloss
+
+    @property
+    def root(self):
+        return self.entry.root
+
+    @property
+    def proto(self):
+        return self.entry.form
+
+
+class CognateSet:
+    __slots__ = ("root", "members")
+
+    def __init__(self, root, members):
+        self.root = root
+        self.members = members   # list of (language, gloss, form)
+
+
+class Evolution:
+    def __init__(self, ruleset, lexicon, generations):
+        self.ruleset = ruleset
+        self.lexicon = lexicon
+        self.generations = generations
+        self.etymologies = []
+        self.rule_counts = {d.name: {} for d in ruleset.daughters}
+
+    @property
+    def languages(self):
+        return [d.name for d in self.ruleset.daughters]
+
+    def lookup(self, gloss):
+        for ety in self.etymologies:
+            if ety.gloss == gloss:
+                return ety
+        raise KeyError(gloss)
+
+    def cognate_sets(self):
+        """Group every proto entry and its reflexes by shared root."""
+        groups = {}
+        order = []
+        for ety in self.etymologies:
+            if ety.root not in groups:
+                groups[ety.root] = []
+                order.append(ety.root)
+            groups[ety.root].append((self.ruleset.proto, ety.gloss, ety.proto))
+            for lang in self.languages:
+                groups[ety.root].append((lang, ety.gloss, ety.reflexes[lang].form))
+        return [CognateSet(root, groups[root]) for root in order]
+
+    def mergers(self, language):
+        """Homophones created by sound change: form -> glosses (distinct roots)."""
+        by_form = {}
+        for ety in self.etymologies:
+            by_form.setdefault(ety.reflexes[language].form, []).append(ety)
+        out = {}
+        for form, etys in by_form.items():
+            if len({e.root for e in etys}) > 1:
+                out[form] = [e.gloss for e in etys]
+        return out
+
+
+def evolve(ruleset, lexicon, generations=None):
+    """Run every lexicon entry through every daughter's first `generations`."""
+    evo = Evolution(ruleset, lexicon, generations)
+    for entry in lexicon:
+        reflexes = {}
+        for daughter in ruleset.daughters:
+            gens = daughter.generations
+            if generations is not None:
+                gens = gens[:generations]
+            current = list(entry.segs)
+            stages = []
+            counts = evo.rule_counts[daughter.name]
+            for number, rules in enumerate(gens, 1):
+                after, trace = apply_rules(rules, current)
+                stages.append(StageRecord(number, current, after, trace))
+                for rule, _, _ in trace:
+                    counts[rule.text] = counts.get(rule.text, 0) + 1
+                current = after
+            reflexes[daughter.name] = Reflex(daughter.name, current, stages)
+        evo.etymologies.append(Etymology(entry, reflexes))
+    return evo

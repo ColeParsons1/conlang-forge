@@ -1,0 +1,173 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from conlang.evolution import build_ruleset, evolve, load_lexicon, load_ruleset
+from conlang.report import evolution_data, render_html
+from conlang.soundchange import apply_rules
+from conlang.phonotactics import Phonotactics
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RULES = os.path.join(ROOT, "rules", "grimm.py")
+
+
+def grimm():
+    rs = load_ruleset(RULES)
+    return rs, load_lexicon(rs.lexicon_path, rs.inventory)
+
+
+class SeedDataTests(unittest.TestCase):
+    def test_lexicon_size_and_roots(self):
+        rs, lex = grimm()
+        self.assertGreaterEqual(len(lex), 60)
+        self.assertEqual(len({e.gloss for e in lex}), len(lex))
+        roots = {}
+        for e in lex:
+            roots.setdefault(e.root, []).append(e.gloss)
+        self.assertEqual(sorted(roots["bʰer"]), ["bearer", "burden", "carry"])
+
+    def test_seed_lexicon_obeys_proto_phonotactics(self):
+        rs, lex = grimm()
+        proto = Phonotactics(["(C)(C)V(C)(C)"], syllables=(1, 4), inventory=rs.inventory,
+                             no_geminates=True)
+        for e in lex:
+            self.assertEqual(proto.violations(e.segs), [], e.form)
+
+    def test_three_daughters_three_generations(self):
+        rs, _ = grimm()
+        self.assertEqual([d.name for d in rs.daughters], ["Northwind", "Southmarch", "Eastreach"])
+        for d in rs.daughters:
+            self.assertEqual(len(d.generations), 3)
+
+
+class EvolutionTests(unittest.TestCase):
+    def setUp(self):
+        self.rs, self.lex = grimm()
+        self.evo = evolve(self.rs, self.lex, 3)
+
+    def test_known_reflexes(self):
+        father = self.evo.lookup("father")
+        self.assertEqual(father.reflexes["Northwind"].form, "faðer")   # Grimm + Verner
+        self.assertEqual(father.reflexes["Southmarch"].form, "ater")   # Celtic p-loss
+        self.assertEqual(father.reflexes["Eastreach"].form, "patar")   # e/o merger
+        self.assertEqual(self.evo.lookup("brother").reflexes["Northwind"].form, "broːðer")
+        self.assertEqual(self.evo.lookup("hundred").reflexes["Eastreach"].form, "tʃantam")
+        self.assertEqual(self.evo.lookup("cloud").reflexes["Northwind"].form, "nebloː")
+
+    def test_etymology_links(self):
+        by_gloss = {e.gloss: e for e in self.lex}
+        for ety in self.evo.etymologies:
+            entry = by_gloss[ety.gloss]
+            self.assertIs(ety.entry, entry)
+            self.assertEqual(ety.proto, entry.form)
+            self.assertEqual(ety.root, entry.root)
+            for d in self.rs.daughters:
+                rx = ety.reflexes[d.name]
+                chain = rx.chain()
+                self.assertEqual(chain[0], entry.form)
+                self.assertEqual(chain[-1], rx.form)
+                self.assertEqual(len(chain), 4)
+                # Each stage links to the previous one and replays exactly.
+                current = entry.segs
+                for st, rules in zip(rx.stages, d.generations):
+                    self.assertEqual(st.before, current)
+                    replay, trace = apply_rules(rules, current)
+                    self.assertEqual(st.after, replay)
+                    self.assertEqual([r.text for r, _, _ in st.fired],
+                                     [r.text for r, _, _ in trace])
+                    current = st.after
+
+    def test_cognate_sets_group_by_root(self):
+        sets = {cs.root: cs for cs in self.evo.cognate_sets()}
+        self.assertEqual(len(sets), len({e.root for e in self.lex}))
+        carry = sets["bʰer"]
+        glosses = {g for (_, g, _) in carry.members}
+        self.assertEqual(glosses, {"carry", "bearer", "burden"})
+        # proto + 3 daughters for each of the 3 glosses
+        self.assertEqual(len(carry.members), 12)
+        langs = {lang for (lang, _, _) in carry.members}
+        self.assertEqual(langs, {"Proto-Aurelic", "Northwind", "Southmarch", "Eastreach"})
+        for lang, gloss, form in carry.members:
+            ety = self.evo.lookup(gloss)
+            expected = ety.proto if lang == "Proto-Aurelic" else ety.reflexes[lang].form
+            self.assertEqual(form, expected)
+
+    def test_generations_limit(self):
+        one = evolve(self.rs, self.lex, 1)
+        father = one.lookup("father").reflexes["Northwind"]
+        self.assertEqual(father.form, "faθer")    # Grimm only, no Verner yet
+        self.assertEqual(len(father.stages), 1)
+
+    def test_determinism(self):
+        a = render_html(evolve(self.rs, self.lex, 3))
+        b = render_html(evolve(*grimm(), generations=3))
+        self.assertEqual(a, b)
+
+    def test_mergers_detected(self):
+        rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
+        from conlang.evolution import LexEntry
+        lex = [LexEntry("one", "pet", "pet", ["p", "e", "t"]),
+               LexEntry("two", "pot", "pot", ["p", "o", "t"]),
+               LexEntry("three", "pat", "pat", ["p", "a", "t"])]
+        evo = evolve(rs, lex)
+        self.assertEqual(evo.mergers("D"), {"pat": ["one", "two", "three"]})
+
+    def test_report_contents(self):
+        data = evolution_data(self.evo)
+        self.assertEqual(len(data["entries"]), len(self.lex))
+        self.assertEqual(data["generations"], 3)
+        html = render_html(self.evo)
+        self.assertTrue(html.startswith("<!DOCTYPE html>"))
+        self.assertIn("Proto-Aurelic", html)
+        self.assertIn("faðer", html)
+        self.assertNotIn("</script><", html.split('id="data">')[1].split("</script>")[0])
+
+
+class CliTests(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, "-m", "conlang"] + list(args), cwd=ROOT,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              universal_newlines=True, timeout=60)
+
+    def test_evolve_writes_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "lex.html")
+            js = os.path.join(tmp, "lex.json")
+            proc = self.run_cli("evolve", "--rules", "rules/grimm.py", "--gens", "3",
+                                "--out", out, "--json", js)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("faðer", proc.stdout)
+            with open(js, encoding="utf-8") as fh:
+                self.assertEqual(len(json.load(fh)["entries"]), 75)
+            self.assertTrue(os.path.getsize(out) > 10000)
+
+    def test_committed_report_is_current(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "lex.html")
+            self.run_cli("evolve", "--rules", "rules/grimm.py", "--gens", "3", "--out", out)
+            with open(out, encoding="utf-8") as a, \
+                    open(os.path.join(ROOT, "lexicon.html"), encoding="utf-8") as b:
+                self.assertEqual(a.read(), b.read())
+
+    def test_trace_and_apply(self):
+        proc = self.run_cli("trace", "--rules", "rules/grimm.py", "father")
+        self.assertIn("pater > faθer > faðer > faðer", proc.stdout)
+        proc = self.run_cli("apply", "k > tʃ / #_", "kakak")
+        self.assertIn("kakak > tʃakak", proc.stdout)
+
+    def test_generate(self):
+        proc = self.run_cli("generate", "--rules", "rules/grimm.py", "--count", "5", "--seed", "2")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(len(proc.stdout.strip().splitlines()), 5)
+
+    def test_bad_rule_reports_error(self):
+        proc = self.run_cli("apply", "p > f / V", "pa")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("conlang:", proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
