@@ -13,7 +13,7 @@ import argparse
 import json
 import sys
 
-from .evolution import (LexEntry, evolve, load_lexicon, load_ruleset,
+from .evolution import (LexEntry, evolve, load_lexicon, load_ruleset, order_effects,
                         write_daughter_lexicons)
 from .phonemes import Inventory, SegmentError
 from .phonotactics import Phonotactics, PhonotacticsError
@@ -100,6 +100,18 @@ def cmd_check(args):
     print()
     print("%d rules checked against %d words: %d never fire"
           % (total_rules, len(lexicon), n_dead))
+    if args.order:
+        effects = order_effects(rs, lexicon, args.gens)
+        mattering = [e for e in effects if e.changed]
+        print()
+        print("Rule order: %d of %d adjacent pairs change the output if swapped"
+              % (len(mattering), len(effects)))
+        for e in mattering:
+            gloss, kept, alt = e.example
+            print("  %s gen %d: %s  before  %s" % (e.language, e.generation,
+                                                  e.first.name, e.second.name))
+            print("      %d word(s); e.g. '%s' %s, swapped %s" % (e.changed, gloss,
+                                                               kept or "∅", alt or "∅"))
     return 1 if (n_dead and args.strict) else 0
 
 
@@ -242,6 +254,8 @@ def main(argv=None):
     c.add_argument("--lexicon")
     c.add_argument("--gens", type=int, default=None)
     c.add_argument("--strict", action="store_true", help="exit 1 if any rule never fires")
+    c.add_argument("--order", action="store_true",
+                   help="also report which adjacent rule pairs depend on their order")
     c.set_defaults(func=cmd_check)
 
     r = sub.add_parser("correspond", help="tabulate sound correspondences at word edges")

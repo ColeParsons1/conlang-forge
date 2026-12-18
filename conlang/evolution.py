@@ -330,6 +330,47 @@ class Evolution:
         return out
 
 
+class OrderEffect:
+    """How much swapping two adjacent rules in one generation would matter."""
+
+    __slots__ = ("language", "generation", "first", "second", "changed", "example")
+
+    def __init__(self, language, generation, first, second, changed, example):
+        self.language = language
+        self.generation = generation  # 1-based
+        self.first = first            # the rule that runs first as written
+        self.second = second
+        self.changed = changed        # number of words whose output differs
+        self.example = example        # (gloss, as written, swapped) or None
+
+
+def order_effects(ruleset, lexicon, generations=None):
+    """For every adjacent pair of rules, count words that come out differently
+    if the pair is swapped. A non-zero count means the order is doing real
+    work (one rule feeds or bleeds the other); zero means the pair commutes
+    on this lexicon. Returns a list of OrderEffect in rule-set order."""
+    effects = []
+    for d in ruleset.daughters:
+        gens = d.generations if generations is None else d.generations[:generations]
+        inputs = [list(e.segs) for e in lexicon]
+        for number, rules in enumerate(gens, 1):
+            outputs = [apply_rules(rules, segs)[0] for segs in inputs]
+            for i in range(len(rules) - 1):
+                swapped_rules = rules[:i] + [rules[i + 1], rules[i]] + rules[i + 2:]
+                changed = 0
+                example = None
+                for entry, segs, out in zip(lexicon, inputs, outputs):
+                    alt = apply_rules(swapped_rules, segs)[0]
+                    if alt != out:
+                        changed += 1
+                        if example is None:
+                            example = (entry.gloss, "".join(out), "".join(alt))
+                effects.append(OrderEffect(d.name, number, rules[i], rules[i + 1],
+                                           changed, example))
+            inputs = outputs
+    return effects
+
+
 def write_daughter_lexicons(evo, directory):
     """Write each daughter's lexicon as <name>.tsv in the seed-lexicon format.
 

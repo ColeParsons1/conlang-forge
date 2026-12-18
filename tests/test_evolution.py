@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from conlang.evolution import (build_ruleset, evolve, load_lexicon, load_ruleset,
-                               write_daughter_lexicons, LexEntry)
+                               write_daughter_lexicons, LexEntry, order_effects)
 from conlang.report import evolution_data, render_html
 from conlang.soundchange import apply_rules
 from conlang.phonotactics import Phonotactics
@@ -212,6 +212,25 @@ class EvolutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evo.correspondences("Northwind", "middle")
 
+    def test_order_effects(self):
+        rs, lex = grimm()
+        effects = order_effects(rs, lex)
+        # One entry per adjacent pair in every generation of every daughter.
+        expected_pairs = sum(max(len(g) - 1, 0) for d in rs.daughters for g in d.generations)
+        self.assertEqual(len(effects), expected_pairs)
+        by_name = {(e.language, e.first.name): e for e in effects}
+        grimm_1 = by_name[("Northwind", "Grimm I: stops spirantize")]
+        self.assertEqual(grimm_1.changed, 30)
+        self.assertEqual(grimm_1.example, ("daughter", "dukter", "duxter"))
+        # p-loss must precede kʷ > p, or the new p is lost too.
+        p_loss = by_name[("Southmarch", "Celtic p-loss")]
+        self.assertEqual(p_loss.example, ("wheel", "peplos", "eplos"))
+        # Pairs that touch disjoint sounds commute.
+        vowels = by_name[("Eastreach", "Short e, o merge into a")]
+        self.assertEqual((vowels.changed, vowels.example), (0, None))
+        # Limiting generations limits the pairs examined.
+        self.assertTrue(all(e.generation == 1 for e in order_effects(rs, lex, 1)))
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
@@ -334,6 +353,13 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("correspond", "--rules", "rules/grimm.py", "--position", "last")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Proto-Aurelic (last)", proc.stdout)
+
+    def test_check_order_report(self):
+        proc = self.run_cli("check", "--rules", "rules/grimm.py", "--order")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Rule order: 6 of 22 adjacent pairs change the output if swapped",
+                      proc.stdout)
+        self.assertIn("'wheel' peplos, swapped eplos", proc.stdout)
 
     def test_bad_rule_reports_error(self):
         proc = self.run_cli("apply", "p > f / V", "pa")

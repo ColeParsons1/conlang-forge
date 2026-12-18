@@ -208,6 +208,24 @@ Northwind
 31 rules checked against 75 words: 0 never fire
 ```
 
+`--order` also swaps every adjacent pair of rules within a generation and
+counts the words that would come out differently, which shows where the
+ordering is doing real work (one rule feeding or bleeding the next):
+
+```
+$ python3 -m conlang check --rules rules/grimm.py --order
+...
+Rule order: 6 of 22 adjacent pairs change the output if swapped
+  Northwind gen 1: Grimm I: stops spirantize  before  Grimm II: voiced stops devoice
+      30 word(s); e.g. 'daughter' dukter, swapped duxter
+  Northwind gen 1: Grimm II: voiced stops devoice  before  Grimm III: aspirates deaspirate
+      11 word(s); e.g. 'brother' braːθer, swapped praːθer
+  ...
+  Southmarch gen 2: Celtic p-loss  before  P-Celtic: kʷ becomes p
+      5 word(s); e.g. 'wheel' peplos, swapped eplos
+  ...
+```
+
 ### Tabulate sound correspondences
 
 `correspond` lines up the first (or, with `--position last`, the final)
