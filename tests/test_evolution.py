@@ -192,6 +192,26 @@ class EvolutionTests(unittest.TestCase):
             build_ruleset("P", [{"name": "A", "generations": []},
                                 {"name": "A", "generations": []}])
 
+    def test_correspondences(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        north = evo.correspondences("Northwind")
+        # Grimm's law shows up as regular first-segment correspondences.
+        self.assertEqual(north["d"], {"t": 9})
+        self.assertEqual(north["p"], {"f": 5})
+        self.assertEqual(north["bʰ"], {"b": 4})
+        # Southmarch loses p at the start of a word: counted as ∅.
+        self.assertEqual(evo.correspondences("Southmarch")["p"], {"∅": 5})
+        # Every proto word is counted once per table.
+        for lang in evo.languages:
+            for pos in ("first", "last"):
+                table = evo.correspondences(lang, pos)
+                self.assertEqual(sum(sum(r.values()) for r in table.values()), len(lex))
+        # Final s is lost in Northwind after a vowel.
+        self.assertIn("∅", evo.correspondences("Northwind", "last")["s"])
+        with self.assertRaises(ValueError):
+            evo.correspondences("Northwind", "middle")
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
@@ -274,6 +294,15 @@ class CliTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 1)
             self.assertIn("dead   <- never fires", proc.stdout)
             self.assertIn("2 rules checked against 75 words: 1 never fire", proc.stdout)
+
+    def test_correspond_command(self):
+        proc = self.run_cli("correspond", "--rules", "rules/grimm.py")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Proto-Aurelic (first)", proc.stdout)
+        self.assertRegex(proc.stdout, r"\*d\s+t:9\s+d:9\s+d:9")
+        proc = self.run_cli("correspond", "--rules", "rules/grimm.py", "--position", "last")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Proto-Aurelic (last)", proc.stdout)
 
     def test_bad_rule_reports_error(self):
         proc = self.run_cli("apply", "p > f / V", "pa")

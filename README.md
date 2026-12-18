@@ -189,6 +189,35 @@ Northwind
 31 rules checked against 75 words: 0 never fire
 ```
 
+### Tabulate sound correspondences
+
+`correspond` lines up the first (or, with `--position last`, the final)
+segment of every proto-form against its reflex in each daughter. Regular
+sound change shows up as one dominant reflex per row: Grimm's law turns `*d`
+into Northwind `t` nine times out of nine, and Southmarch loses `*p` entirely
+(`∅`).
+
+```
+$ python3 -m conlang correspond --rules rules/grimm.py
+Proto-Aurelic (first)  Northwind  Southmarch  Eastreach
+-------------------------------------------------------
+*d                     t:9        d:9         d:9
+*s                     s:9        h:5 s:4     h:5 s:4
+*g                     k:3 tʃ:3   g:6         dʒ:3 g:3
+*w                     w:6        w:6         w:6
+*m                     m:5        m:5         m:5
+*n                     n:5        n:5         n:5
+*p                     f:5        ∅:5         p:5
+*bʰ                    b:4        f:4         b:4
+*k                     x:4        k:4         k:2 tʃ:2
+*dʰ                    d:3        f:3         d:3
+...
+```
+
+The alignment is intentionally simple: an edge counts as lost (`∅`) when
+the reflex is shorter and its edge looks like the proto-form's neighbouring
+segment.
+
 ## Viewing the report in a browser
 
 `lexicon.html` is committed, so you can look at it straight away:
@@ -322,8 +351,8 @@ a check that the committed `lexicon.html` is up to date).
 
 - Stress and suprasegmentals, so Verner's law can be stress-conditioned
 - Analogy and lexical replacement alongside regular sound change
-- Automatic correspondence tables and a naive comparative-method
-  reconstruction from daughter forms
+- Full-word segment alignment for correspondence tables, then a naive
+  comparative-method reconstruction from daughter forms
 
 ## License
 

@@ -278,6 +278,46 @@ class Evolution:
                 out[d.name] = dead
         return out
 
+    def correspondences(self, language, position="first"):
+        """Sound correspondences at a word edge between proto and a daughter.
+
+        Returns {proto segment: {daughter segment: count}} comparing the
+        first (or last) segment of each proto-form with the same edge of its
+        reflex. The alignment is deliberately naive: an edge counts as lost
+        ("∅") when the whole word vanished, or when the reflex is shorter
+        and its edge looks like the proto-form's neighbouring segment: the
+        same segment (pater > ater), or a vowel where the proto edge was a
+        consonant next to a vowel (dekom > deku).
+        This is the raw material of the comparative method: regular sound
+        change shows up as one dominant reflex per proto segment.
+        """
+        if position not in ("first", "last"):
+            raise ValueError("position must be 'first' or 'last'")
+        index = 0 if position == "first" else -1
+        table = {}
+        for ety in self.etymologies:
+            proto = ety.entry.segs
+            if not proto:
+                continue
+            reflex = ety.reflexes[language].segs
+            neighbour = 1 if index == 0 else -2
+            if not reflex:
+                got = "∅"
+            elif len(reflex) < len(proto) and len(proto) > 1 and (
+                    reflex[index] == proto[neighbour]
+                    or (self._is_vowel(reflex[index]) and self._is_vowel(proto[neighbour])
+                        and not self._is_vowel(proto[index]))):
+                got = "∅"
+            else:
+                got = reflex[index]
+            row = table.setdefault(proto[index], {})
+            row[got] = row.get(got, 0) + 1
+        return table
+
+    def _is_vowel(self, seg):
+        inv = self.ruleset.inventory
+        return seg in inv and inv[seg].is_vowel
+
     def mergers(self, language):
         """Homophones created by sound change: form -> glosses (distinct roots)."""
         by_form = {}

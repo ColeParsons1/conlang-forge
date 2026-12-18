@@ -6,6 +6,7 @@
     python3 -m conlang apply "p > f / _V" pater apa
     python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7
     python3 -m conlang check --rules rules/grimm.py
+    python3 -m conlang correspond --rules rules/grimm.py --position first
 """
 
 import argparse
@@ -97,6 +98,32 @@ def cmd_check(args):
     print("%d rules checked against %d words: %d never fire"
           % (total_rules, len(lexicon), n_dead))
     return 1 if (n_dead and args.strict) else 0
+
+
+def cmd_correspond(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    langs = evo.languages
+    tables = {lang: evo.correspondences(lang, args.position) for lang in langs}
+    protos = sorted({seg for t in tables.values() for seg in t},
+                    key=lambda seg: (-sum(tables[langs[0]].get(seg, {}).values()), seg))
+
+    def cell(row):
+        ranked = sorted(row.items(), key=lambda kv: (-kv[1], kv[0]))
+        return " ".join("%s:%d" % kv for kv in ranked)
+
+    rows = [[rs.proto + " (" + args.position + ")"] + langs]
+    for seg in protos:
+        rows.append(["*" + seg] + [cell(tables[lang].get(seg, {})) for lang in langs])
+    widths = [max(len(r[i]) for r in rows) + 2 for i in range(len(rows[0]))]
+    for k, r in enumerate(rows):
+        print("".join(c.ljust(w) for c, w in zip(r, widths)).rstrip())
+        if k == 0:
+            print("-" * (sum(widths) - 2))
+    print()
+    print("reflex:count, most frequent first; one dominant reflex per row means a "
+          "regular change")
+    return 0
 
 
 def cmd_trace(args):
@@ -192,6 +219,14 @@ def main(argv=None):
     c.add_argument("--gens", type=int, default=None)
     c.add_argument("--strict", action="store_true", help="exit 1 if any rule never fires")
     c.set_defaults(func=cmd_check)
+
+    r = sub.add_parser("correspond", help="tabulate sound correspondences at word edges")
+    r.add_argument("--rules", required=True)
+    r.add_argument("--lexicon")
+    r.add_argument("--gens", type=int, default=None)
+    r.add_argument("--position", choices=("first", "last"), default="first",
+                   help="compare first or last segments (default: first)")
+    r.set_defaults(func=cmd_correspond)
 
     a = sub.add_parser("apply", help="apply ad-hoc rules to words")
     a.add_argument("rule", action="append", help="a rule, e.g. \"p > f / _V\"")
