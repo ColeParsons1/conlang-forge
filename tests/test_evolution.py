@@ -106,6 +106,15 @@ class EvolutionTests(unittest.TestCase):
         b = render_html(evolve(*grimm(), generations=3))
         self.assertEqual(a, b)
 
+    def test_unused_rules(self):
+        rs, lex = grimm()
+        self.assertEqual(evolve(rs, lex).unused_rules(), {})
+        # Rules a lexicon never exercises are reported with their generation.
+        rs = build_ruleset("P", [{"name": "D", "generations": [["p > f"], ["x > h / _#"]]}])
+        dead = evolve(rs, lex).unused_rules()
+        self.assertEqual([(g, r.text) for g, r in dead["D"]], [(2, "x > h / _#")])
+        self.assertEqual(evolve(rs, lex, generations=1).unused_rules(), {})
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
@@ -162,6 +171,21 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("generate", "--rules", "rules/grimm.py", "--count", "5", "--seed", "2")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(len(proc.stdout.strip().splitlines()), 5)
+
+    def test_check_flags_dead_rules(self):
+        proc = self.run_cli("check", "--rules", "rules/grimm.py", "--strict")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("0 never fire", proc.stdout)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "dead.py")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("PROTO = 'P'\nLEXICON = %r\n" % os.path.join(ROOT, "data", "proto_lexicon.tsv"))
+                fh.write("DAUGHTERS = [{'name': 'D', 'generations': [[('live', 'p > f'), "
+                         "('dead', 'x > h / _#')]]}]\n")
+            proc = self.run_cli("check", "--rules", path, "--strict")
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("dead   <- never fires", proc.stdout)
+            self.assertIn("2 rules checked against 75 words: 1 never fire", proc.stdout)
 
     def test_bad_rule_reports_error(self):
         proc = self.run_cli("apply", "p > f / V", "pa")

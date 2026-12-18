@@ -4,6 +4,7 @@
     python3 -m conlang trace --rules rules/grimm.py father
     python3 -m conlang apply "p > f / _V" pater apa
     python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7
+    python3 -m conlang check --rules rules/grimm.py
 """
 
 import argparse
@@ -63,6 +64,28 @@ def cmd_evolve(args):
             json.dump(evolution_data(evo), fh, ensure_ascii=False, indent=1, sort_keys=True)
         print("wrote %s" % args.json)
     return 0
+
+
+def cmd_check(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    dead = evo.unused_rules()
+    total_rules = 0
+    for d in rs.daughters:
+        gens = d.generations if args.gens is None else d.generations[:args.gens]
+        counts = evo.rule_counts[d.name]
+        print("%s" % d.name)
+        for number, rules in enumerate(gens, 1):
+            for rule in rules:
+                total_rules += 1
+                n = counts.get(rule.text, 0)
+                print("  gen %d  %5d  %s%s" % (number, n, rule.name,
+                                               "" if n else "   <- never fires"))
+    n_dead = sum(len(v) for v in dead.values())
+    print()
+    print("%d rules checked against %d words: %d never fire"
+          % (total_rules, len(lexicon), n_dead))
+    return 1 if (n_dead and args.strict) else 0
 
 
 def cmd_trace(args):
@@ -135,6 +158,13 @@ def main(argv=None):
     t.add_argument("--lexicon")
     t.add_argument("--gens", type=int, default=None)
     t.set_defaults(func=cmd_trace)
+
+    c = sub.add_parser("check", help="report how often each rule fires; flag dead rules")
+    c.add_argument("--rules", required=True)
+    c.add_argument("--lexicon")
+    c.add_argument("--gens", type=int, default=None)
+    c.add_argument("--strict", action="store_true", help="exit 1 if any rule never fires")
+    c.set_defaults(func=cmd_check)
 
     a = sub.add_parser("apply", help="apply ad-hoc rules to words")
     a.add_argument("rule", action="append", help="a rule, e.g. \"p > f / _V\"")

@@ -133,6 +133,25 @@ rotprak        rot.prak
 blaktrue       blak.tru.e
 ```
 
+### Check a rule set for dead rules
+
+`check` counts how many words each rule changes and flags any rule that
+never fires (usually a typo in its environment, or a change bled away by an
+earlier rule). `--strict` makes it exit 1 in that case, handy in CI.
+
+```
+$ python3 -m conlang check --rules rules/grimm.py
+Northwind
+  gen 1     35  Grimm I: stops spirantize
+  gen 1     30  Grimm II: voiced stops devoice
+  gen 1     11  Grimm III: aspirates deaspirate
+  gen 2     10  Verner: fricatives voice between vowels
+  gen 2      5  Long a rounds
+  ...
+
+31 rules checked against 75 words: 0 never fire
+```
+
 ## Viewing the report in a browser
 
 `lexicon.html` is committed, so you can look at it straight away:

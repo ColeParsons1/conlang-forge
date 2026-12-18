@@ -206,6 +206,22 @@ class Evolution:
                 groups[ety.root].append((lang, ety.gloss, ety.reflexes[lang].form))
         return [CognateSet(root, groups[root]) for root in order]
 
+    def unused_rules(self):
+        """Rules that never changed any word: daughter -> [(generation, Rule)].
+
+        A rule that never fires is usually a typo in its environment, or a
+        change bled away by an earlier rule in the chain.
+        """
+        out = {}
+        for d in self.ruleset.daughters:
+            gens = d.generations if self.generations is None else d.generations[:self.generations]
+            counts = self.rule_counts[d.name]
+            dead = [(number, rule) for number, rules in enumerate(gens, 1)
+                    for rule in rules if not counts.get(rule.text)]
+            if dead:
+                out[d.name] = dead
+        return out
+
     def mergers(self, language):
         """Homophones created by sound change: form -> glosses (distinct roots)."""
         by_form = {}
