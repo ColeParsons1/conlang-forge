@@ -13,10 +13,11 @@ import argparse
 import json
 import sys
 
-from .evolution import (LexEntry, evolve, load_lexicon, load_ruleset, order_effects,
+from .evolution import (LexEntry, evolve, lexicon_violations, load_lexicon, load_ruleset,
+                        order_effects,
                         write_daughter_lexicons)
 from .phonemes import Inventory, SegmentError
-from .phonotactics import Phonotactics, PhonotacticsError
+from .phonotactics import PhonotacticsError, from_spec
 from .report import evolution_data, write_csv, write_html
 from .soundchange import Rule, RuleError
 
@@ -100,6 +101,12 @@ def cmd_check(args):
     print()
     print("%d rules checked against %d words: %d never fire"
           % (total_rules, len(lexicon), n_dead))
+    bad_forms = lexicon_violations(rs, lexicon)
+    if rs.proto_phonotactics:
+        print("%d of %d proto-forms break PROTO_PHONOTACTICS"
+              % (len(bad_forms), len(lexicon)))
+        for entry, problems in bad_forms:
+            print("  '%s' *%s: %s" % (entry.gloss, entry.form, "; ".join(problems)))
     if args.order:
         effects = order_effects(rs, lexicon, args.gens)
         mattering = [e for e in effects if e.changed]
@@ -112,7 +119,7 @@ def cmd_check(args):
                                                   e.first.name, e.second.name))
             print("      %d word(s); e.g. '%s' %s, swapped %s" % (e.changed, gloss,
                                                                kept or "∅", alt or "∅"))
-    return 1 if (n_dead and args.strict) else 0
+    return 1 if ((n_dead or bad_forms) and args.strict) else 0
 
 
 def cmd_correspond(args):
@@ -212,9 +219,7 @@ def cmd_generate(args):
     if not spec:
         print("rule file defines no PHONOTACTICS", file=sys.stderr)
         return 1
-    ph = Phonotactics(spec["templates"], classes=spec.get("classes"),
-                      banned=spec.get("banned"), syllables=tuple(spec.get("syllables", (1, 3))),
-                      inventory=rs.inventory)
+    ph = from_spec(spec, rs.inventory)
     words = ph.generate_words(args.count, seed=args.seed)
     for w in words:
         sylls = ph.syllabify(rs.inventory.segment(w))

@@ -6,10 +6,10 @@ import tempfile
 import unittest
 
 from conlang.evolution import (build_ruleset, evolve, load_lexicon, load_ruleset,
-                               write_daughter_lexicons, LexEntry, order_effects)
+                               write_daughter_lexicons, LexEntry, order_effects,
+                               lexicon_violations)
 from conlang.report import evolution_data, render_html
 from conlang.soundchange import apply_rules
-from conlang.phonotactics import Phonotactics
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES = os.path.join(ROOT, "rules", "grimm.py")
@@ -32,10 +32,15 @@ class SeedDataTests(unittest.TestCase):
 
     def test_seed_lexicon_obeys_proto_phonotactics(self):
         rs, lex = grimm()
-        proto = Phonotactics(["(C)(C)V(C)(C)"], syllables=(1, 4), inventory=rs.inventory,
-                             no_geminates=True)
-        for e in lex:
-            self.assertEqual(proto.violations(e.segs), [], e.form)
+        self.assertEqual(rs.proto_phonotactics["templates"], ["(C)(C)V(C)(C)"])
+        self.assertEqual(lexicon_violations(rs, lex), [])
+        # A malformed form is reported with its problems.
+        bad = LexEntry("bad", "bad", "strkta", rs.inventory.segment("strkta"))
+        [(entry, problems)] = lexicon_violations(rs, lex + [bad])
+        self.assertIs(entry, bad)
+        self.assertTrue(problems)
+        # No PROTO_PHONOTACTICS means nothing to audit.
+        self.assertEqual(lexicon_violations(build_ruleset("P", []), [bad]), [])
 
     def test_three_daughters_three_generations(self):
         rs, _ = grimm()
@@ -334,6 +339,7 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("check", "--rules", "rules/grimm.py", "--strict")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("0 never fire", proc.stdout)
+        self.assertIn("0 of 75 proto-forms break PROTO_PHONOTACTICS", proc.stdout)
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "dead.py")
             with open(path, "w", encoding="utf-8") as fh:
@@ -353,6 +359,21 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("correspond", "--rules", "rules/grimm.py", "--position", "last")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("Proto-Aurelic (last)", proc.stdout)
+
+    def test_check_strict_fails_on_bad_proto_forms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lex = os.path.join(tmp, "lex.tsv")
+            with open(lex, "w", encoding="utf-8") as fh:
+                fh.write("good\tpa\tpata\nbad\tstrk\tstrkta\n")
+            rules = os.path.join(tmp, "r.py")
+            with open(rules, "w", encoding="utf-8") as fh:
+                fh.write("PROTO = 'P'\nLEXICON = 'lex.tsv'\n"
+                         "PROTO_PHONOTACTICS = {'templates': ['(C)V(C)']}\n"
+                         "DAUGHTERS = [{'name': 'D', 'generations': [['p > f', 't > θ']]}]\n")
+            proc = self.run_cli("check", "--rules", rules, "--strict")
+            self.assertEqual(proc.returncode, 1)
+            self.assertIn("1 of 2 proto-forms break PROTO_PHONOTACTICS", proc.stdout)
+            self.assertIn("'bad' *strkta: does not fit templates (C)V(C)", proc.stdout)
 
     def test_check_order_report(self):
         proc = self.run_cli("check", "--rules", "rules/grimm.py", "--order")

@@ -91,13 +91,14 @@ class Daughter:
 
 class RuleSet:
     def __init__(self, proto, daughters, classes=None, lexicon_path=None,
-                 inventory=None, phonotactics=None, path=None):
+                 inventory=None, phonotactics=None, path=None, proto_phonotactics=None):
         self.proto = proto
         self.daughters = daughters
         self.classes = classes or {}
         self.lexicon_path = lexicon_path
         self.inventory = inventory or Inventory()
-        self.phonotactics = phonotactics
+        self.phonotactics = phonotactics              # for generating fresh roots
+        self.proto_phonotactics = proto_phonotactics  # what proto-forms must obey
         self.path = path
 
     def daughter(self, name):
@@ -108,7 +109,7 @@ class RuleSet:
 
 
 def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
-                  phonotactics=None, path=None, inventory=None):
+                  phonotactics=None, path=None, inventory=None, proto_phonotactics=None):
     inventory = inventory or Inventory()
     daughters = []
     by_name = {}
@@ -143,7 +144,8 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
                             romanization, parent_name, inherited)
         daughters.append(daughter)
         by_name[daughter.name] = daughter
-    return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path)
+    return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path,
+                   proto_phonotactics)
 
 
 def load_ruleset(path):
@@ -159,7 +161,8 @@ def load_ruleset(path):
                          classes=getattr(module, "CLASSES", None),
                          lexicon_path=lexicon,
                          phonotactics=getattr(module, "PHONOTACTICS", None),
-                         path=path)
+                         path=path,
+                         proto_phonotactics=getattr(module, "PROTO_PHONOTACTICS", None))
 
 
 class StageRecord:
@@ -328,6 +331,24 @@ class Evolution:
             if len({e.root for e in etys}) > 1:
                 out[form] = [e.gloss for e in etys]
         return out
+
+
+def lexicon_violations(ruleset, lexicon):
+    """Proto-forms that break the rule set's PROTO_PHONOTACTICS.
+
+    Returns [(entry, [problem, ...])]; empty when the rule set declares no
+    proto phonotactics or every form is well formed.
+    """
+    if not ruleset.proto_phonotactics:
+        return []
+    from .phonotactics import from_spec
+    ph = from_spec(ruleset.proto_phonotactics, ruleset.inventory)
+    out = []
+    for entry in lexicon:
+        problems = ph.violations(entry.segs)
+        if problems:
+            out.append((entry, problems))
+    return out
 
 
 class OrderEffect:

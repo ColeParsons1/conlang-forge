@@ -111,6 +111,15 @@ DAUGHTERS = [
     },
 ]
 
+# What every Proto-Aurelic form must obey; `python3 -m conlang check` audits
+# the seed lexicon against it. Up to two consonants at either edge of a
+# syllable, no doubled segments.
+PROTO_PHONOTACTICS = {
+    "templates": ["(C)(C)V(C)(C)"],
+    "syllables": [1, 4],
+    "no_geminates": True,
+}
+
 # Phonotactics used by `python3 -m conlang generate` for fresh roots.
 PHONOTACTICS = {
     "templates": ["CV", "CVC", "V", "SLV", "SLVC"],

@@ -47,6 +47,15 @@ def expand_template(template):
     return sorted(patterns, key=lambda p: (len(p), p))
 
 
+def from_spec(spec, inventory=None):
+    """Build Phonotactics from a rule-file dict (PHONOTACTICS / PROTO_PHONOTACTICS)."""
+    return Phonotactics(spec["templates"], classes=spec.get("classes"),
+                        banned=spec.get("banned"),
+                        syllables=tuple(spec.get("syllables", (1, 3))),
+                        inventory=inventory,
+                        no_geminates=spec.get("no_geminates", True))
+
+
 class Phonotactics:
     def __init__(self, templates, classes=None, banned=None, syllables=(1, 3),
                  inventory=None, no_geminates=True):

@@ -206,7 +206,12 @@ Northwind
   ...
 
 31 rules checked against 75 words: 0 never fire
+0 of 75 proto-forms break PROTO_PHONOTACTICS
 ```
+
+When the rule file declares `PROTO_PHONOTACTICS`, `check` also audits every
+seed proto-form against it and lists the offenders; `--strict` fails on
+those too.
 
 `--order` also swaps every adjacent pair of rules within a generation and
 counts the words that would come out differently, which shows where the
@@ -313,7 +318,9 @@ DAUGHTERS = [
      ]},
 ]
 PHONOTACTICS = {"templates": ["CV", "CVC", "V"], "classes": {...},
-                "banned": ["ji"], "syllables": [1, 3]}
+                "banned": ["ji"], "syllables": [1, 3]}       # for `generate`
+PROTO_PHONOTACTICS = {"templates": ["(C)(C)V(C)(C)"],         # audited by `check`
+                      "syllables": [1, 4], "no_geminates": True}
 ```
 
 A daughter with `"parent": "<name>"` is a daughter of a daughter: it runs
