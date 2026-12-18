@@ -35,14 +35,20 @@ def cmd_evolve(args):
     shown = evo.etymologies if args.all else evo.etymologies[:args.show]
     gw = max([len("gloss")] + [len(e.gloss) for e in shown]) + 2
     cols = [rs.proto] + langs
+    if args.spell:
+        def show(ety, lang):
+            return evo.spelling(ety, lang)
+    else:
+        def show(ety, lang):
+            return ety.reflexes[lang].form
     widths = [max([len(c)] + [len(e.proto) + 1 for e in shown]) + 2 if i == 0 else
-              max([len(c)] + [len(e.reflexes[c].form) for e in shown]) + 2
+              max([len(c)] + [len(show(e, c)) for e in shown]) + 2
               for i, c in enumerate(cols)]
     header = "gloss".ljust(gw) + "".join(c.ljust(w) for c, w in zip(cols, widths))
     print(header.rstrip())
     print("-" * len(header.rstrip()))
     for ety in shown:
-        cells = ["*" + ety.proto] + [ety.reflexes[n].form or "∅" for n in langs]
+        cells = ["*" + ety.proto] + [show(ety, n) or "∅" for n in langs]
         print((ety.gloss.ljust(gw) + "".join(c.ljust(w) for c, w in zip(cells, widths))).rstrip())
     if len(shown) < len(evo.etymologies):
         print("... (%d more)" % (len(evo.etymologies) - len(shown)))
@@ -165,6 +171,8 @@ def main(argv=None):
     e.add_argument("--gens", type=int, default=None, help="generations to apply")
     e.add_argument("--out", help="write an HTML report here")
     e.add_argument("--json", help="write the evolution data as JSON here")
+    e.add_argument("--spell", action="store_true",
+                   help="print daughter words in each daughter's romanization")
     e.add_argument("--tsv-dir", help="write each daughter's lexicon as <name>.tsv here")
     e.add_argument("--show", type=int, default=12, help="rows to print")
     e.add_argument("--all", action="store_true", help="print every row")

@@ -63,10 +63,18 @@ def load_lexicon(path, inventory=None):
 
 
 class Daughter:
-    def __init__(self, name, generations, description=""):
+    def __init__(self, name, generations, description="", romanization=None):
         self.name = name
         self.generations = generations   # list of lists of Rule
         self.description = description
+        self.romanization = romanization or {}   # segment -> spelling
+
+    def spell(self, segs):
+        """Romanize a segment list with this daughter's orthography profile.
+
+        Segments missing from the profile are written as-is.
+        """
+        return "".join(self.romanization.get(seg, seg) for seg in segs)
 
 
 class RuleSet:
@@ -93,7 +101,13 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
                 name, text = item if isinstance(item, (tuple, list)) else (None, item)
                 rules.append(Rule.parse(text, inventory, classes, name=name))
             generations.append(rules)
-        daughters.append(Daughter(spec["name"], generations, spec.get("description", "")))
+        romanization = spec.get("romanize") or {}
+        for seg in romanization:
+            if seg not in inventory:
+                raise ValueError("%s: romanization key %r is not a known segment"
+                                 % (spec["name"], seg))
+        daughters.append(Daughter(spec["name"], generations, spec.get("description", ""),
+                                  romanization))
     return RuleSet(proto, daughters, classes, lexicon_path, inventory, phonotactics, path)
 
 
@@ -186,6 +200,16 @@ class Evolution:
     @property
     def languages(self):
         return [d.name for d in self.ruleset.daughters]
+
+    def daughter(self, language):
+        for d in self.ruleset.daughters:
+            if d.name == language:
+                return d
+        raise KeyError(language)
+
+    def spelling(self, ety, language):
+        """The romanized spelling of one reflex."""
+        return self.daughter(language).spell(ety.reflexes[language].segs)
 
     def lookup(self, gloss):
         for ety in self.etymologies:

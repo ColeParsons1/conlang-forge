@@ -14,6 +14,7 @@ def evolution_data(evo):
         languages.append({
             "name": d.name,
             "description": d.description,
+            "romanization": d.romanization,
             "generations": [[{"name": r.name, "text": r.text, "count": counts.get(r.text, 0)}
                              for r in rules] for rules in gens],
         })
@@ -23,6 +24,7 @@ def evolution_data(evo):
         for lang, rx in ety.reflexes.items():
             reflexes[lang] = {
                 "form": rx.form,
+                "spelling": evo.spelling(ety, lang),
                 "chain": rx.chain(),
                 "stages": [{
                     "generation": st.generation,
@@ -110,6 +112,7 @@ _PAGE = """<!DOCTYPE html>
   .fired { margin: 2px 0 10px 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
   .fired code { color: var(--text); background: var(--panel2); padding: 0 4px; border-radius: 3px; }
   .lang { font-weight: 600; }
+  .spelling { color: var(--muted); font-style: italic; }
   .cognates { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .cognates .card h3 { margin: 0 0 6px; font-size: 15px; }
   .cognates td { padding: 3px 6px; border: none; }
@@ -210,7 +213,8 @@ _PAGE = """<!DOCTYPE html>
     langs.forEach(function (n) { tr.appendChild(el("td", "ipa", e.reflexes[n].form || "∅")); });
     tr.addEventListener("click", function () { select(idx); });
     tbody.appendChild(tr);
-    var hay = [e.gloss, e.root, e.proto].concat(langs.map(function (n) { return e.reflexes[n].form; }));
+    var hay = [e.gloss, e.root, e.proto].concat(langs.map(function (n) {
+      return e.reflexes[n].form + " " + e.reflexes[n].spelling; }));
     rows.push({ tr: tr, hay: hay.join(" ").toLowerCase() });
   });
 
@@ -237,6 +241,9 @@ _PAGE = """<!DOCTYPE html>
       var block = el("div");
       block.style.marginTop = "12px";
       block.appendChild(langLabel(n, i));
+      if (rx.spelling && rx.spelling !== rx.form) {
+        block.appendChild(el("span", "spelling", "  \u201c" + rx.spelling + "\u201d"));
+      }
       var chain = el("div", "chain ipa");
       rx.chain.forEach(function (f, k) {
         if (k) chain.appendChild(el("span", "arrow", "\\u2192"));

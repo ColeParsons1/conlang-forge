@@ -139,6 +139,24 @@ class EvolutionTests(unittest.TestCase):
             self.assertIn("# lost entirely: one", text)
             self.assertEqual([e.gloss for e in load_lexicon(path)], ["two"])
 
+    def test_romanization_profiles(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        father = evo.lookup("father")
+        self.assertEqual(father.reflexes["Northwind"].form, "faðer")
+        self.assertEqual(evo.spelling(father, "Northwind"), "faðer")
+        self.assertEqual(evo.spelling(evo.lookup("hundred"), "Northwind"), "henþan")
+        self.assertEqual(evo.spelling(evo.lookup("hundred"), "Eastreach"), "cantam")
+        self.assertEqual(evo.spelling(evo.lookup("son"), "Eastreach"), "hunuṣ")
+        # Unlisted segments pass through; profiles are per daughter.
+        rs2 = build_ruleset("P", [{"name": "D", "generations": [], "romanize": {"ʃ": "sh"}}])
+        self.assertEqual(rs2.daughters[0].spell(["ʃ", "a", "k"]), "shak")
+        with self.assertRaises(ValueError):
+            build_ruleset("P", [{"name": "D", "generations": [], "romanize": {"Q": "q"}}])
+        data = evolution_data(evo)
+        self.assertEqual(data["entries"][0]["reflexes"]["Northwind"]["spelling"], "faðer")
+        self.assertEqual(data["languages"][2]["romanization"]["ʃ"], "ṣ")
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry

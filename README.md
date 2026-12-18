@@ -94,6 +94,12 @@ Options: `--gens N` applies only the first N generations (try `--gens 1`
 to see Grimm's law alone), `--lexicon FILE` swaps in another proto-lexicon,
 `--json FILE` dumps the full evolution data, `--all` prints every row.
 
+`--spell` prints daughter words in each daughter's romanization instead of
+IPA (`hundred` comes out as Northwind *henþan*, Southmarch *centu*,
+Eastreach *cantam*). A daughter's orthography profile is a `"romanize"`
+table in the rule set mapping segments to spellings; unlisted segments are
+written as-is. The HTML report shows the spelling next to each reflex.
+
 `--tsv-dir DIR` writes each daughter's lexicon as `DIR/<name>.tsv` in the
 same `gloss<TAB>root<TAB>form` format as the seed lexicon, keeping the proto
 roots. Feed one back in with `--lexicon` to evolve a daughter of a daughter:
@@ -232,6 +238,7 @@ CLASSES = {"T": "p t k kʷ", "D": "b d g gʷ", "A": "bʰ dʰ gʰ gʷʰ", "E": "e
 DAUGHTERS = [
     {"name": "Northwind",
      "description": "Germanic-flavoured",
+     "romanize": {"θ": "þ", "xʷ": "hw", "oː": "oo"},   # optional spelling profile
      "generations": [
          [("Grimm I", "p t k kʷ > f θ x xʷ // s_, T_, D_"),
           ("Grimm II", "D > p t k kʷ"),
@@ -301,7 +308,6 @@ a check that the committed `lexicon.html` is up to date).
 - Analogy and lexical replacement alongside regular sound change
 - Automatic correspondence tables and a naive comparative-method
   reconstruction from daughter forms
-- Romanization/orthography profiles per daughter
 - Branching trees (daughters of daughters) instead of a flat family
 
 ## License

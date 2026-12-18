@@ -16,6 +16,9 @@ Three daughters descend from one proto-language over three generations:
   vowels, *then* e and o merge into a (the law of palatals), and s
   retracts after r, u, i, k (the RUKI rule) before becoming h initially.
 
+Each daughter also carries a "romanize" table, an orthography profile that
+maps segments to spellings (shown by ``evolve --spell`` and in the report).
+
 Rule notation is documented in conlang/soundchange.py.
 """
 
@@ -35,6 +38,9 @@ DAUGHTERS = [
     {
         "name": "Northwind",
         "description": "Germanic-flavoured: Grimm's law, Verner voicing, rhotacism.",
+        # Old-English-ish spelling: thorn and eth, doubled long vowels.
+        "romanize": {"θ": "þ", "ð": "ð", "x": "h", "xʷ": "hw", "ɣ": "g", "kʷ": "kw",
+                     "tʃ": "c", "j": "y", "eː": "ee", "oː": "oo"},
         "generations": [
             [
                 ("Grimm I: stops spirantize", "p t k kʷ > f θ x xʷ // s_, T_, D_"),
@@ -60,6 +66,8 @@ DAUGHTERS = [
     {
         "name": "Southmarch",
         "description": "Celtic/Italic-flavoured: initial aspirates to fricatives, p-loss before kʷ > p.",
+        # Latin-ish spelling: long vowels with macrons, c for k.
+        "romanize": {"k": "c", "aː": "ā", "iː": "ī", "oː": "ō", "j": "i", "w": "u"},
         "generations": [
             [
                 ("Initial bʰ, dʰ become f", "bʰ dʰ > f f / #_"),
@@ -82,6 +90,8 @@ DAUGHTERS = [
     {
         "name": "Eastreach",
         "description": "Indo-Iranian-flavoured: law of palatals, vowel merger, RUKI.",
+        # Sanskrit-style transliteration.
+        "romanize": {"tʃ": "c", "dʒ": "j", "ʃ": "ṣ", "j": "y", "w": "v", "aː": "ā"},
         "generations": [
             [
                 ("Palatalization before front vowels", "k g gʰ > tʃ dʒ dʒ / _E"),
