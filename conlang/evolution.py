@@ -337,6 +337,25 @@ class Evolution:
             row[got] = row.get(got, 0) + 1
         return table
 
+    def phonemes(self, language=None):
+        """Segments that occur in the proto lexicon (language=None) or in a
+        daughter's reflexes, in inventory order."""
+        used = set()
+        for ety in self.etymologies:
+            segs = ety.entry.segs if language is None else ety.reflexes[language].segs
+            used.update(segs)
+        order = list(self.ruleset.inventory.phonemes)
+        return sorted(used, key=lambda s: order.index(s) if s in order else len(order))
+
+    def inventory_changes(self, language):
+        """{"phonemes", "gained", "lost"}: a daughter's phoneme inventory as
+        attested in its lexicon, and how it differs from the proto-language's."""
+        proto = self.phonemes()
+        mine = self.phonemes(language)
+        return {"phonemes": mine,
+                "gained": [s for s in mine if s not in proto],
+                "lost": [s for s in proto if s not in mine]}
+
     def _is_vowel(self, seg):
         inv = self.ruleset.inventory
         return seg in inv and inv[seg].is_vowel

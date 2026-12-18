@@ -7,6 +7,7 @@
     python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7
     python3 -m conlang check --rules rules/grimm.py
     python3 -m conlang correspond --rules rules/grimm.py --position first
+    python3 -m conlang inventory --rules rules/grimm.py
 """
 
 import argparse
@@ -148,6 +149,33 @@ def cmd_correspond(args):
     return 0
 
 
+def cmd_inventory(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    inv = rs.inventory
+
+    def split(segs):
+        cons = [x for x in segs if inv[x].is_consonant]
+        vows = [x for x in segs if inv[x].is_vowel]
+        return " ".join(cons), " ".join(vows)
+
+    proto = evo.phonemes()
+    c, v = split(proto)
+    print("%s: %d phonemes" % (rs.proto, len(proto)))
+    print("  consonants  %s" % c)
+    print("  vowels      %s" % v)
+    for lang in evo.languages:
+        ch = evo.inventory_changes(lang)
+        c, v = split(ch["phonemes"])
+        print()
+        print("%s: %d phonemes" % (lang, len(ch["phonemes"])))
+        print("  consonants  %s" % c)
+        print("  vowels      %s" % v)
+        print("  gained      %s" % (" ".join(ch["gained"]) or "-"))
+        print("  lost        %s" % (" ".join(ch["lost"]) or "-"))
+    return 0
+
+
 def cmd_trace(args):
     if (args.gloss is None) == (args.form is None):
         print("conlang: give a gloss from the lexicon or --form, not both",
@@ -275,6 +303,12 @@ def main(argv=None):
     r.add_argument("--position", choices=("first", "last"), default="first",
                    help="compare first or last segments (default: first)")
     r.set_defaults(func=cmd_correspond)
+
+    i = sub.add_parser("inventory", help="phoneme inventories, and what each daughter gained or lost")
+    i.add_argument("--rules", required=True)
+    i.add_argument("--lexicon")
+    i.add_argument("--gens", type=int, default=None)
+    i.set_defaults(func=cmd_inventory)
 
     a = sub.add_parser("apply", help="apply ad-hoc rules to words")
     a.add_argument("rule", action="append", help="a rule, e.g. \"p > f / _V\"")

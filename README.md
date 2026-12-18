@@ -260,6 +260,25 @@ The alignment is intentionally simple: an edge counts as lost (`∅`) when
 the reflex is shorter and its edge looks like the proto-form's neighbouring
 segment.
 
+### Compare phoneme inventories
+
+`inventory` lists the phonemes each language actually uses and what every
+daughter gained or lost relative to the proto-language:
+
+```
+$ python3 -m conlang inventory --rules rules/grimm.py
+Proto-Aurelic: 25 phonemes
+  consonants  p bʰ t d dʰ k g gʰ kʷ gʷ s m n l r w j
+  vowels      i u e eː o oː a aː
+...
+
+Eastreach: 21 phonemes
+  consonants  p b t d k g s ʃ h tʃ dʒ m n l r w j
+  vowels      i u a aː
+  gained      b ʃ h tʃ dʒ
+  lost        bʰ dʰ gʰ kʷ gʷ e eː o oː
+```
+
 ## Viewing the report in a browser
 
 `lexicon.html` is committed, so you can look at it straight away:

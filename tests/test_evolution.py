@@ -289,6 +289,29 @@ class EvolutionTests(unittest.TestCase):
         self.assertIn("Sound correspondences", html)
         self.assertIn('id="corr-pos"', html)
 
+    def test_inventory_changes(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        proto = evo.phonemes()
+        self.assertEqual(len(proto), 25)
+        self.assertIn("bʰ", proto)
+        east = evo.inventory_changes("Eastreach")
+        # The law of palatals: e and o merge into a, new palatal affricates.
+        self.assertEqual([v for v in east["phonemes"] if rs.inventory[v].is_vowel],
+                         ["i", "u", "a", "aː"])
+        self.assertEqual(east["lost"], ["bʰ", "dʰ", "gʰ", "kʷ", "gʷ", "e", "eː", "o", "oː"])
+        self.assertIn("tʃ", east["gained"])
+        north = evo.inventory_changes("Northwind")
+        # Grimm's law: aspirates are gone, a fricative series appears.
+        for seg in ("f", "θ", "x"):
+            self.assertIn(seg, north["gained"])
+        self.assertTrue(set(north["lost"]) >= {"bʰ", "dʰ", "gʰ"})
+        # gained/lost are exactly the set differences.
+        for lang in evo.languages:
+            ch = evo.inventory_changes(lang)
+            self.assertEqual(set(ch["gained"]), set(ch["phonemes"]) - set(proto))
+            self.assertEqual(set(ch["lost"]), set(proto) - set(ch["phonemes"]))
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
@@ -434,6 +457,13 @@ class CliTests(unittest.TestCase):
         self.assertIn("Rule order: 6 of 22 adjacent pairs change the output if swapped",
                       proc.stdout)
         self.assertIn("'wheel' peplos, swapped eplos", proc.stdout)
+
+    def test_inventory_command(self):
+        proc = self.run_cli("inventory", "--rules", "rules/grimm.py")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("Proto-Aurelic: 25 phonemes", proc.stdout)
+        self.assertIn("Eastreach: 21 phonemes", proc.stdout)
+        self.assertRegex(proc.stdout, r"gained +b f h iː")
 
     def test_bad_rule_reports_error(self):
         proc = self.run_cli("apply", "p > f / V", "pa")
