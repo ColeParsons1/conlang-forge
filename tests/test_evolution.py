@@ -231,6 +231,26 @@ class EvolutionTests(unittest.TestCase):
         with self.assertRaises(ValueError):   # unknown gloss
             evolve(rs, lex)
 
+    def test_rule_exemptions(self):
+        rs = load_ruleset(os.path.join(ROOT, "rules", "tree.py"))
+        lex = load_lexicon(rs.lexicon_path, rs.inventory)
+        shift = rs.daughters[2].generations[1][0]
+        self.assertEqual(shift.exempt, frozenset(["two"]))
+        evo = evolve(rs, lex)
+        # "two" keeps t in Highmark; other words still shift.
+        self.assertEqual(evo.lookup("two").reflexes["Highmark"].form, "twoː")
+        self.assertEqual(evo.lookup("ten").reflexes["Highmark"].form, "tsexon")
+        rules = evolution_data(evo)["languages"][2]["generations"][1]
+        self.assertEqual(rules[0]["exempt"], ["two"])
+        self.assertNotIn("exempt", rules[1])
+        lex1 = [LexEntry("dog", "kwon", "kwon", ["k", "w", "o", "n"])]
+        with self.assertRaises(ValueError):   # unknown option
+            build_ruleset("P", [{"name": "A", "generations": [[("r", "k > x", {"skip": []})]]}])
+        rs = build_ruleset("P", [{"name": "A",
+                                  "generations": [[("r", "k > x", {"exempt": ["cat"]})]]}])
+        with self.assertRaises(ValueError):   # exempting a gloss not in the lexicon
+            evolve(rs, lex1)
+
     def test_bad_parents(self):
         with self.assertRaises(ValueError):
             build_ruleset("P", [{"name": "B", "parent": "A", "generations": []},

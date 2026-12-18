@@ -123,8 +123,17 @@ def build_ruleset(proto, daughters_spec, classes=None, lexicon_path=None,
         for gen in spec["generations"]:
             rules = []
             for item in gen:
-                name, text = item if isinstance(item, (tuple, list)) else (None, item)
-                rules.append(Rule.parse(text, inventory, classes, name=name))
+                if isinstance(item, (tuple, list)):
+                    name, text = item[0], item[1]
+                    options = item[2] if len(item) > 2 else {}
+                else:
+                    name, text, options = None, item, {}
+                unknown = set(options) - {"exempt"}
+                if unknown:
+                    raise ValueError("%s: unknown rule option(s) %s for %r"
+                                     % (spec["name"], sorted(unknown), text))
+                rules.append(Rule.parse(text, inventory, classes, name=name,
+                                        exempt=options.get("exempt", ())))
             generations.append(rules)
         romanization = spec.get("romanize") or {}
         for seg in romanization:
@@ -414,13 +423,14 @@ def order_effects(ruleset, lexicon, generations=None):
         gens = d.generations if generations is None else d.generations[:generations]
         inputs = [list(e.segs) for e in lexicon]
         for number, rules in enumerate(gens, 1):
-            outputs = [apply_rules(rules, segs)[0] for segs in inputs]
+            outputs = [apply_rules(rules, segs, e.gloss)[0]
+                       for e, segs in zip(lexicon, inputs)]
             for i in range(len(rules) - 1):
                 swapped_rules = rules[:i] + [rules[i + 1], rules[i]] + rules[i + 2:]
                 changed = 0
                 example = None
                 for entry, segs, out in zip(lexicon, inputs, outputs):
-                    alt = apply_rules(swapped_rules, segs)[0]
+                    alt = apply_rules(swapped_rules, segs, entry.gloss)[0]
                     if alt != out:
                         changed += 1
                         if example is None:
@@ -469,6 +479,11 @@ def evolve(ruleset, lexicon, generations=None):
                 if gloss not in glosses:
                     raise ValueError("%s: replacement for unknown gloss %r"
                                      % (daughter.name, gloss))
+        for rules in daughter.generations:
+            for rule in rules:
+                for gloss in sorted(rule.exempt - glosses):
+                    raise ValueError("%s: rule %r exempts unknown gloss %r"
+                                     % (daughter.name, rule.name, gloss))
     for entry in lexicon:
         reflexes = {}
         for daughter in ruleset.daughters:
@@ -479,7 +494,7 @@ def evolve(ruleset, lexicon, generations=None):
             stages = []
             counts = evo.rule_counts[daughter.name]
             for number, rules in enumerate(gens, 1):
-                after, trace = apply_rules(rules, current)
+                after, trace = apply_rules(rules, current, entry.gloss)
                 replaced = None
                 swap = daughter.replacements.get(number, {}).get(entry.gloss)
                 if swap is not None:

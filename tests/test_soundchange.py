@@ -113,6 +113,12 @@ class OrderTests(unittest.TestCase):
         self.assertEqual(backward, "fraːθer")
         self.assertNotEqual(forward, backward)
 
+    def test_exempt_words_skip_a_rule(self):
+        rule = Rule.parse("p > f", INV, CLASSES, exempt=["father"])
+        self.assertEqual(apply_rules([rule], ["p", "a"], gloss="father")[0], ["p", "a"])
+        self.assertEqual(apply_rules([rule], ["p", "a"], gloss="foot")[0], ["f", "a"])
+        self.assertEqual(apply_rules([rule], ["p", "a"])[0], ["f", "a"])
+
     def test_trace_records_only_fired_rules(self):
         final, trace = self.run_chain(self.GRIMM, "dekom")
         self.assertEqual(final, "texom")

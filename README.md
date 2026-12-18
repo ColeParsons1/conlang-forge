@@ -361,6 +361,16 @@ sister   *swesor        swesor    swezor   swesor
 ... (71 more)
 ```
 
+A rule can skip particular words, the irregular leftovers every real sound
+law has. Give it a third element with the glosses to exempt:
+
+```python
+("Second shift: t affricates", "t > ts / #_, C_", {"exempt": ["two"]})
+```
+
+Highmark then keeps *twoː* while *ten* still becomes *tsexon*; the HTML
+report lists the exemptions beside the rule.
+
 A daughter can also replace words outright, the way real languages swap
 inherited words for borrowings or taboo coinages. Each entry in
 `"replacements"` is `(generation, gloss, new form, reason)`; after that

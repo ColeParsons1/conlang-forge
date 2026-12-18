@@ -255,6 +255,7 @@
         li.appendChild(el("span", "count", r.count + "\u00d7"));
         li.appendChild(document.createTextNode(r.name + " "));
         li.appendChild(el("code", "ipa", r.text));
+        if (r.exempt) li.appendChild(el("span", "merge", " except " + r.exempt.join(", ")));
         ol.appendChild(li);
       });
       card.appendChild(ol);

@@ -140,9 +140,10 @@ class Rule:
     """A parsed sound change. Use `Rule.parse(text, ...)`."""
 
     def __init__(self, text, targets, replacements, environments, exceptions,
-                 inventory, name=None):
+                 inventory, name=None, exempt=()):
         self.text = text
         self.name = name or text
+        self.exempt = frozenset(exempt)   # glosses this rule skips (lexical exceptions)
         self.targets = targets            # list of matcher-lists ([] == ∅)
         self.replacements = replacements  # list of ("null"|"seq"|"class"|"feat", value)
         self.environments = environments
@@ -152,7 +153,7 @@ class Rule:
     # -- parsing -----------------------------------------------------------
 
     @classmethod
-    def parse(cls, text, inventory=None, classes=None, name=None):
+    def parse(cls, text, inventory=None, classes=None, name=None, exempt=()):
         inventory = inventory or Inventory()
         all_classes = inventory.default_classes()
         for key, members in (classes or {}).items():
@@ -235,7 +236,7 @@ class Rule:
         if exception_text is not None and not exceptions:
             raise RuleError("empty exception in %r" % text)
         return cls(text, targets, replacements, environments, exceptions,
-                   inventory, name)
+                   inventory, name, exempt)
 
     # -- application -----------------------------------------------------------
 
@@ -364,14 +365,17 @@ def _parse_envs(text, inventory, classes, rule_text):
     return envs
 
 
-def apply_rules(rules, segs):
+def apply_rules(rules, segs, gloss=None):
     """Apply an ordered list of rules; returns (final, trace).
 
     `trace` lists (rule, before, after) for every rule that changed the word.
+    A rule whose `exempt` set contains `gloss` is skipped for that word.
     """
     trace = []
     current = list(segs)
     for rule in rules:
+        if gloss is not None and gloss in rule.exempt:
+            continue
         new = rule.apply(current)
         if new != current:
             trace.append((rule, current, new))

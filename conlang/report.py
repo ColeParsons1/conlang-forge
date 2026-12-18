@@ -19,8 +19,7 @@ def evolution_data(evo):
             "parent": d.parent,
             "inherited": d.inherited,
             "lineage": d.lineage(rs),
-            "generations": [[{"name": r.name, "text": r.text, "count": counts.get(r.text, 0)}
-                             for r in rules] for rules in gens],
+            "generations": [[_rule_data(r, counts) for r in rules] for rules in gens],
         })
     entries = []
     for ety in evo.etymologies:
@@ -49,6 +48,13 @@ def evolution_data(evo):
                                    for pos in ("first", "last")}
                             for lang in evo.languages},
     }
+
+
+def _rule_data(rule, counts):
+    out = {"name": rule.name, "text": rule.text, "count": counts.get(rule.text, 0)}
+    if rule.exempt:
+        out["exempt"] = sorted(rule.exempt)
+    return out
 
 
 def _stage_data(st):
@@ -360,6 +366,7 @@ _PAGE = """<!DOCTYPE html>
         li.appendChild(el("span", "count", r.count + "\\u00d7"));
         li.appendChild(document.createTextNode(r.name + " "));
         li.appendChild(el("code", "ipa", r.text));
+        if (r.exempt) li.appendChild(el("span", "merge", " except " + r.exempt.join(", ")));
         ol.appendChild(li);
       });
       card.appendChild(ol);

@@ -60,7 +60,8 @@ DAUGHTERS = [
         "romanize": {"ts": "z"},
         "generations": [
             [
-                ("Second shift: t affricates", "t > ts / #_, C_"),
+                # "two" keeps its old t: a lexical exception to the shift.
+                ("Second shift: t affricates", "t > ts / #_, C_", {"exempt": ["two"]}),
                 ("Final m becomes n", "m > n / _#"),
             ],
         ],
