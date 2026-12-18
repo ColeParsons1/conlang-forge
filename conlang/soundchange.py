@@ -15,7 +15,8 @@ Notation (the classic linguist's shorthand)::
 * ``environment``: where the change happens, with ``_`` marking the target
   and ``#`` a word boundary: ``_V``, ``#_``, ``V_V``, ``VC_CV``, ``_#``.
   Several environments may be given separated by commas (any may match).
-  Omitted means "everywhere".
+  Parentheses mark optional elements: ``_(C)#`` matches both ``_#`` and
+  ``_C#``. Omitted means "everywhere".
 * ``exception``: environments in which the rule does *not* apply.
 
 Rules apply simultaneously across a word: contexts are always checked
@@ -320,6 +321,30 @@ class _OrderedClass(object):
         return len(self.members)
 
 
+def _expand_optional(part, rule_text):
+    """Expand "(X)" groups: "_(C)#" -> ["_#", "_C#"] (every combination)."""
+    pieces = [""]
+    i = 0
+    while i < len(part):
+        ch = part[i]
+        if ch == ")":
+            raise RuleError("unbalanced ')' in %r" % rule_text)
+        if ch != "(":
+            pieces = [p + ch for p in pieces]
+            i += 1
+            continue
+        end = part.find(")", i)
+        if end < 0:
+            raise RuleError("unclosed '(' in %r" % rule_text)
+        inner = part[i + 1:end]
+        if not inner.strip() or "(" in inner or "_" in inner:
+            raise RuleError("optional group %r must hold symbols only in %r"
+                            % (part[i:end + 1], rule_text))
+        pieces = [p + extra for p in pieces for extra in ("", inner)]
+        i = end + 1
+    return pieces
+
+
 def _parse_envs(text, inventory, classes, rule_text):
     if not text:
         return []
@@ -328,13 +353,14 @@ def _parse_envs(text, inventory, classes, rule_text):
         part = part.strip()
         if part.count("_") != 1:
             raise RuleError("environment %r needs exactly one '_' in %r" % (part, rule_text))
-        left, right = part.split("_")
-        lt = _tokenize(left, inventory, classes)
-        rt = _tokenize(right, inventory, classes)
-        if any(m.kind == "boundary" for m in lt[1:]) or \
-                any(m.kind == "boundary" for m in rt[:-1]):
-            raise RuleError("'#' must be at the outer edge of %r" % part)
-        envs.append(_Environment(lt, rt, part))
+        for variant in _expand_optional(part, rule_text):
+            left, right = variant.split("_")
+            lt = _tokenize(left, inventory, classes)
+            rt = _tokenize(right, inventory, classes)
+            if any(m.kind == "boundary" for m in lt[1:]) or \
+                    any(m.kind == "boundary" for m in rt[:-1]):
+                raise RuleError("'#' must be at the outer edge of %r" % part)
+            envs.append(_Environment(lt, rt, part))
     return envs
 
 

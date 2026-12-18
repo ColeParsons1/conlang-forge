@@ -64,6 +64,22 @@ class NotationTests(unittest.TestCase):
     def test_multiple_environments(self):
         self.assertEqual(change("p > ∅ / #_, V_V", "papap", "apa"), ["aap", "aa"])
 
+    def test_optional_elements(self):
+        # "_(C)#": the vowel is final, or followed by one final consonant.
+        self.assertEqual(change("e > i / _(C)#", "pate", "pates", "patest", "epa"),
+                         ["pati", "patis", "patest", "epa"])
+        # Two optional groups expand to every combination.
+        self.assertEqual(change("a > o / #(C)(C)_", "a", "ta", "sta", "stra"),
+                         ["o", "to", "sto", "stra"])
+        # Optional elements also work in exceptions.
+        self.assertEqual(change("t > d // _(V)#", "tat", "ata", "tatat"),
+                         ["dat", "ata", "dadat"])
+
+    def test_bad_optional_groups(self):
+        for bad in ("e > i / _(C#", "e > i / _C)#", "e > i / (_)C", "e > i / _()#"):
+            with self.assertRaises(RuleError, msg=bad):
+                Rule.parse(bad, INV, CLASSES)
+
     def test_insertion(self):
         self.assertEqual(change("∅ > e / #_sC", "stal", "sal"), ["estal", "sal"])
 

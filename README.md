@@ -165,6 +165,7 @@ target > replacement / environment // exception
 | `[manner=stop,voice=voiceless] > [manner=fricative]` | feature-based change |
 | `∅ > e / #_sC` | insertion (prothesis) |
 | `p > ∅ / #_, V_V` | two environments, either may match |
+| `e > i / _(C)#` | optional element: final, or before one final consonant |
 | `p t k kʷ > f θ x xʷ // s_, T_` | exceptions: not after s or another stop |
 
 `C` and `V` are built in; rule sets define more single-letter classes. `#` is
