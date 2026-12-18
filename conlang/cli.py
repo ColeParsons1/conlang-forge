@@ -260,6 +260,18 @@ def cmd_generate(args):
     for w in words:
         sylls = ph.syllabify(rs.inventory.segment(w))
         print("%-14s %s" % (w, ".".join("".join(s) for s in sylls)))
+    if args.tsv:
+        # A starter lexicon in the seed format: numbered
+        # glosses (word01, word02, ...) to rename, each its own root.
+        width = len(str(len(words)))
+        with open(args.tsv, "w", encoding="utf-8") as fh:
+            fh.write("# %d roots generated from %s (seed %d): gloss<TAB>root<TAB>form\n"
+                     % (len(words), args.rules, args.seed))
+            fh.write("# Rename the glosses, then: python3 -m conlang evolve --rules %s "
+                     "--lexicon %s\n" % (args.rules, args.tsv))
+            for n, w in enumerate(words, 1):
+                fh.write("word%0*d\t%s\t%s\n" % (width, n, w, w))
+        print("wrote %s" % args.tsv)
     return 0
 
 
@@ -328,6 +340,7 @@ def main(argv=None):
     g.add_argument("--rules", required=True)
     g.add_argument("--count", type=int, default=20)
     g.add_argument("--seed", type=int, default=0)
+    g.add_argument("--tsv", help="also write the words as a starter lexicon TSV")
     g.set_defaults(func=cmd_generate)
 
     args = p.parse_args(argv)

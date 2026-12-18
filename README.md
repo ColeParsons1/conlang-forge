@@ -202,6 +202,22 @@ rotprak        rot.prak
 blaktrue       blak.tru.e
 ```
 
+`--tsv FILE` also saves the words as a starter lexicon (glosses `word01`,
+`word02`, ... to rename, each word its own root), which can be evolved
+straight away:
+
+```
+$ python3 -m conlang generate --rules rules/grimm.py --count 12 --seed 7 --tsv new.tsv
+...
+$ python3 -m conlang evolve --rules rules/grimm.py --lexicon new.tsv --show 3
+gloss   Proto-Aurelic  Northwind  Southmarch  Eastreach
+-------------------------------------------------------
+word01  *kalka         xalxa      kalka       kalka
+word02  *tetpaprod     θeθpafrat  tetpaprud   tatpaprad
+word03  *plaweprut     flawefruθ  laweprut    plawaprut
+... (9 more)
+```
+
 ### Check a rule set for dead rules
 
 `check` counts how many words each rule changes and flags any rule that

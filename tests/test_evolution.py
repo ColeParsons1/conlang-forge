@@ -528,6 +528,23 @@ class CliTests(unittest.TestCase):
         self.assertIn("Eastreach: 21 phonemes", proc.stdout)
         self.assertRegex(proc.stdout, r"gained +b f h iː")
 
+    def test_generate_writes_starter_lexicon(self):
+        rs = load_ruleset(RULES)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "new.tsv")
+            proc = self.run_cli("generate", "--rules", "rules/grimm.py", "--count", "12",
+                                "--seed", "7", "--tsv", out)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            lex = load_lexicon(out, rs.inventory)
+            self.assertEqual([e.gloss for e in lex][:2], ["word01", "word02"])
+            self.assertEqual(len(lex), 12)
+            self.assertEqual(lex[0].form, "kalka")
+            self.assertTrue(all(e.root == e.form for e in lex))
+            # The starter lexicon evolves like the seed lexicon does.
+            proc = self.run_cli("evolve", "--rules", "rules/grimm.py", "--lexicon", out)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("word01  *kalka         xalxa", proc.stdout)
+
     def test_bad_rule_reports_error(self):
         proc = self.run_cli("apply", "p > f / V", "pa")
         self.assertEqual(proc.returncode, 1)
