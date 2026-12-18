@@ -100,6 +100,17 @@ Eastreach *cantam*). A daughter's orthography profile is a `"romanize"`
 table in the rule set mapping segments to spellings; unlisted segments are
 written as-is. The HTML report shows the spelling next to each reflex.
 
+`--csv FILE` writes the lexicon table for a spreadsheet: gloss, root,
+proto-form, then each daughter's form plus a spelling column for daughters
+with a romanization profile:
+
+```
+$ python3 -m conlang evolve --rules rules/grimm.py --show 0 --csv lexicon.csv
+$ head -2 lexicon.csv
+gloss,root,Proto-Aurelic,Northwind,Northwind (spelling),Southmarch,Southmarch (spelling),Eastreach,Eastreach (spelling)
+father,pater,pater,faðer,faðer,ater,ater,patar,patar
+```
+
 `--tsv-dir DIR` writes each daughter's lexicon as `DIR/<name>.tsv` in the
 same `gloss<TAB>root<TAB>form` format as the seed lexicon, keeping the proto
 roots. Feed one back in with `--lexicon` to evolve a daughter of a daughter:

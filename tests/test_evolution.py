@@ -250,6 +250,23 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(len(json.load(fh)["entries"]), 75)
             self.assertTrue(os.path.getsize(out) > 10000)
 
+    def test_evolve_writes_csv(self):
+        import csv
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "lex.csv")
+            proc = self.run_cli("evolve", "--rules", "rules/grimm.py", "--csv", out)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(out, encoding="utf-8", newline="") as fh:
+                rows = list(csv.reader(fh))
+        self.assertEqual(rows[0], ["gloss", "root", "Proto-Aurelic",
+                                   "Northwind", "Northwind (spelling)",
+                                   "Southmarch", "Southmarch (spelling)",
+                                   "Eastreach", "Eastreach (spelling)"])
+        self.assertEqual(len(rows), 76)
+        hundred = [r for r in rows if r[0] == "hundred"][0]
+        self.assertEqual(hundred[2:], ["kentom", "xenθan", "henþan", "kentu", "centu",
+                                       "tʃantam", "cantam"])
+
     def test_committed_report_is_current(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "lex.html")

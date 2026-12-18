@@ -1,5 +1,6 @@
 """Render an Evolution as a self-contained lexicon.html."""
 
+import csv
 import html
 import json
 
@@ -50,6 +51,29 @@ def evolution_data(evo):
         "cognates": cognates,
         "mergers": {lang: evo.mergers(lang) for lang in evo.languages},
     }
+
+
+def write_csv(evo, path):
+    """One row per proto word: gloss, root, proto form, then each daughter's
+    form (and its spelling, for daughters with a romanization profile)."""
+    langs = evo.languages
+    spelled = [n for n in langs if evo.daughter(n).romanization]
+    header = ["gloss", "root", evo.ruleset.proto]
+    for n in langs:
+        header.append(n)
+        if n in spelled:
+            header.append(n + " (spelling)")
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        out = csv.writer(fh)
+        out.writerow(header)
+        for ety in evo.etymologies:
+            row = [ety.gloss, ety.root, ety.proto]
+            for n in langs:
+                row.append(ety.reflexes[n].form)
+                if n in spelled:
+                    row.append(evo.spelling(ety, n))
+            out.writerow(row)
+    return path
 
 
 def render_html(evo, title=None):
