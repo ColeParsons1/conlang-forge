@@ -166,6 +166,21 @@ class Inventory:
         return {"C": set(self.consonants()), "V": set(self.vowels())}
 
 
+def resolve_class(members, inventory):
+    """Members of a class definition, in order.
+
+    A class is a space-separated list ("p t k"), a list of symbols, or a
+    feature bundle ("[manner=stop,voice=voiceless]"), which selects every
+    matching phoneme in inventory order.
+    """
+    if isinstance(members, str) and members.strip().startswith("["):
+        selected = inventory.select(parse_feature_spec(members, inventory))
+        if not selected:
+            raise ValueError("feature class %s matches no phonemes" % members.strip())
+        return selected
+    return members.split() if isinstance(members, str) else list(members)
+
+
 def parse_feature_spec(text, inventory=None):
     """Parse "[manner=stop,voice=voiceless]" into a dict.
 

@@ -14,7 +14,7 @@ violations are never emitted.
 import itertools
 import random
 
-from .phonemes import Inventory
+from .phonemes import Inventory, resolve_class
 
 
 class PhonotacticsError(ValueError):
@@ -63,7 +63,10 @@ class Phonotactics:
         self.classes = {}
         defaults = {"C": self.inventory.consonants(), "V": self.inventory.vowels()}
         for key, members in dict(defaults, **(classes or {})).items():
-            members = members.split() if isinstance(members, str) else list(members)
+            try:
+                members = resolve_class(members, self.inventory)
+            except ValueError as err:
+                raise PhonotacticsError("class %s: %s" % (key, err))
             for m in members:
                 if m not in self.inventory:
                     raise PhonotacticsError("class %s: unknown phoneme %r" % (key, m))

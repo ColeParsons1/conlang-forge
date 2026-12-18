@@ -317,7 +317,10 @@ target > replacement / environment // exception
 | `e > i / _(C)#` | optional element: final, or before one final consonant |
 | `p t k kʷ > f θ x xʷ // s_, T_` | exceptions: not after s or another stop |
 
-`C` and `V` are built in; rule sets define more single-letter classes. `#` is
+`C` and `V` are built in; rule sets define more single-letter classes,
+either by listing members (`"T": "p t k kʷ"`) or with a feature bundle
+(`"Z": "[manner=fricative,voice=voiced]"` selects every voiced fricative in
+inventory order). Feature classes work in `PHONOTACTICS` too. `#` is
 a word boundary and `_` marks the position of the target.
 
 ## Writing a rule set

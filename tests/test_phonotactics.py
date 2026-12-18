@@ -13,6 +13,19 @@ def grammar():
         banned=["ji", "wu", "tl"], syllables=(1, 3))
 
 
+class FeatureClassTests(unittest.TestCase):
+    def test_feature_bundle_classes(self):
+        ph = Phonotactics(["SV"], classes={"S": "[manner=stop,voice=voiceless,aspirated=false]",
+                                           "V": "a i u"}, inventory=INV)
+        self.assertEqual(ph.classes["S"], ["p", "t", "k", "kʷ", "ʔ"])
+        self.assertTrue(ph.is_valid("ta"))
+        self.assertFalse(ph.is_valid("da"))
+        for word in ph.generate_words(20, seed=1):
+            self.assertIn(INV.segment(word)[0], ph.classes["S"])
+        with self.assertRaises(PhonotacticsError):
+            Phonotactics(["SV"], classes={"S": "[manner=click]"}, inventory=INV)
+
+
 class TemplateTests(unittest.TestCase):
     def test_expand_optional_parts(self):
         self.assertEqual(expand_template("(C)V(C)"), ["V", "CV", "VC", "CVC"])

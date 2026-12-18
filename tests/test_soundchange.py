@@ -75,6 +75,19 @@ class NotationTests(unittest.TestCase):
         self.assertEqual(change("t > d // _(V)#", "tat", "ata", "tatat"),
                          ["dat", "ata", "dadat"])
 
+    def test_feature_defined_classes(self):
+        classes = {"S": "[manner=stop,voice=voiceless,place=bilabial]",
+                   "Z": "[manner=fricative,voice=voiced]"}
+        # A feature class works in environments ...
+        self.assertEqual(change("a > e / _Z", "aza", "asa", "ava", classes=classes),
+                         ["eza", "asa", "eva"])
+        # ... and as a target.
+        self.assertEqual(change("S > ɸ", "papa", classes=classes), ["ɸaɸa"])
+        with self.assertRaises(RuleError):
+            Rule.parse("a > e / _Q", INV, {"Q": "[manner=click]"})
+        with self.assertRaises(RuleError):
+            Rule.parse("a > e / _Q", INV, {"Q": "[colour=red]"})
+
     def test_bad_optional_groups(self):
         for bad in ("e > i / _(C#", "e > i / _C)#", "e > i / (_)C", "e > i / _()#"):
             with self.assertRaises(RuleError, msg=bad):

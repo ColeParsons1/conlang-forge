@@ -25,7 +25,7 @@ original stops on both sides. Rule *order* across a chain matters, and is
 the whole point of chains like Grimm's law.
 """
 
-from .phonemes import Inventory, parse_feature_spec
+from .phonemes import Inventory, parse_feature_spec, resolve_class
 
 NULL_SYMBOLS = ("∅", "0", "Ø")
 
@@ -159,7 +159,10 @@ class Rule:
         for key, members in (classes or {}).items():
             if not (len(key) == 1 and key.isupper()):
                 raise RuleError("class names must be one uppercase letter: %r" % key)
-            members = members.split() if isinstance(members, str) else list(members)
+            try:
+                members = resolve_class(members, inventory)
+            except ValueError as err:
+                raise RuleError("class %s: %s" % (key, err))
             for sym in members:
                 if sym not in inventory:
                     raise RuleError("class %s contains unknown symbol %r" % (key, sym))
