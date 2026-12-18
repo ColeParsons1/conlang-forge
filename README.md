@@ -111,6 +111,19 @@ gloss,root,Proto-Aurelic,Northwind,Northwind (spelling),Southmarch,Southmarch (s
 father,pater,pater,faðer,faðer,ater,ater,patar,patar
 ```
 
+`--markdown FILE` writes the same table as GitHub-flavoured Markdown, ready
+to paste into a wiki or README; with `--spell` each romanized spelling
+follows its IPA form in italics:
+
+```
+$ python3 -m conlang evolve --rules rules/grimm.py --show 0 --spell --markdown lexicon.md
+$ head -4 lexicon.md
+| gloss | Proto-Aurelic | Northwind | Southmarch | Eastreach |
+|---|---|---|---|---|
+| father | \*pater | faðer | ater | patar |
+| mother | \*maːter | moːðer _mooðer_ | maːter _māter_ | maːtar _mātar_ |
+```
+
 `--tsv-dir DIR` writes each daughter's lexicon as `DIR/<name>.tsv` in the
 same `gloss<TAB>root<TAB>form` format as the seed lexicon, keeping the proto
 roots. Feed one back in with `--lexicon` to evolve a daughter of a daughter:

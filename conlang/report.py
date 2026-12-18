@@ -94,6 +94,40 @@ def write_csv(evo, path):
     return path
 
 
+def _md_cell(text):
+    return text.replace("|", "\\|").replace("*", "\\*")
+
+
+def render_markdown(evo, spell=False):
+    """The lexicon as a GitHub-flavoured Markdown table.
+
+    With spell=True each daughter's romanized spelling follows its IPA form
+    in italics, for daughters that have a romanization profile.
+    """
+    langs = evo.languages
+    lines = ["| gloss | %s | %s |" % (_md_cell(evo.ruleset.proto),
+                                      " | ".join(_md_cell(n) for n in langs)),
+             "|" + "---|" * (len(langs) + 2)]
+    for ety in evo.etymologies:
+        cells = [_md_cell(ety.gloss), _md_cell("*" + ety.proto)]
+        for n in langs:
+            form = ety.reflexes[n].form or "∅"
+            cell = _md_cell(form)
+            if spell and evo.daughter(n).romanization:
+                spelled = evo.spelling(ety, n)
+                if spelled and spelled != form:
+                    cell += " _%s_" % _md_cell(spelled)
+            cells.append(cell)
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def write_markdown(evo, path, spell=False):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(render_markdown(evo, spell))
+    return path
+
+
 def render_html(evo, title=None):
     data = evolution_data(evo)
     title = title or "%s and its daughters" % data["proto"]

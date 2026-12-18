@@ -8,7 +8,7 @@ import unittest
 from conlang.evolution import (build_ruleset, evolve, load_lexicon, load_ruleset,
                                write_daughter_lexicons, LexEntry, order_effects,
                                lexicon_violations)
-from conlang.report import evolution_data, render_html
+from conlang.report import evolution_data, render_html, render_markdown
 from conlang.soundchange import apply_rules
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -353,6 +353,20 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(effect.example, ("dog", "fot", "pot"))
         self.assertEqual(evolve(rs, lex).lookup("dog").reflexes["A"].form, "fot")
 
+    def test_markdown_table(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        lines = render_markdown(evo).splitlines()
+        self.assertEqual(lines[0], "| gloss | Proto-Aurelic | Northwind | Southmarch | Eastreach |")
+        self.assertEqual(lines[1], "|---|---|---|---|---|")
+        self.assertEqual(lines[2], "| father | \\*pater | faðer | ater | patar |")
+        self.assertEqual(len(lines), 2 + len(lex))
+        spelled = render_markdown(evo, spell=True).splitlines()
+        self.assertIn("| hundred | \\*kentom | xenθan _henþan_ | kentu _centu_ | tʃantam _cantam_ |",
+                      spelled)
+        # Pipes in content are escaped so the table stays intact.
+        self.assertEqual(lines[2].count("|"), 6)
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
@@ -407,6 +421,14 @@ class CliTests(unittest.TestCase):
         hundred = [r for r in rows if r[0] == "hundred"][0]
         self.assertEqual(hundred[2:], ["kentom", "xenθan", "henþan", "kentu", "centu",
                                        "tʃantam", "cantam"])
+
+    def test_evolve_writes_markdown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "lex.md")
+            proc = self.run_cli("evolve", "--rules", "rules/grimm.py", "--markdown", out)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(out, encoding="utf-8") as fh:
+                self.assertEqual(len(fh.read().splitlines()), 77)
 
     def test_committed_report_is_current(self):
         with tempfile.TemporaryDirectory() as tmp:

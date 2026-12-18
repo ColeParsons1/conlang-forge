@@ -19,7 +19,7 @@ from .evolution import (LexEntry, evolve, lexicon_violations, load_lexicon, load
                         write_daughter_lexicons)
 from .phonemes import Inventory, SegmentError
 from .phonotactics import PhonotacticsError, from_spec
-from .report import evolution_data, write_csv, write_html
+from .report import evolution_data, write_csv, write_html, write_markdown
 from .soundchange import Rule, RuleError
 
 
@@ -77,6 +77,9 @@ def cmd_evolve(args):
     if args.csv:
         write_csv(evo, args.csv)
         print("wrote %s" % args.csv)
+    if args.markdown:
+        write_markdown(evo, args.markdown, spell=args.spell)
+        print("wrote %s" % args.markdown)
     if args.tsv_dir:
         for path in write_daughter_lexicons(evo, args.tsv_dir):
             print("wrote %s" % path)
@@ -272,6 +275,8 @@ def main(argv=None):
     e.add_argument("--out", help="write an HTML report here")
     e.add_argument("--json", help="write the evolution data as JSON here")
     e.add_argument("--csv", help="write the lexicon table as CSV here")
+    e.add_argument("--markdown", help="write the lexicon table as Markdown here "
+                                      "(with --spell, spellings are added)")
     e.add_argument("--spell", action="store_true",
                    help="print daughter words in each daughter's romanization")
     e.add_argument("--tsv-dir", help="write each daughter's lexicon as <name>.tsv here")
