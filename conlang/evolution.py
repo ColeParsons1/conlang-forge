@@ -437,7 +437,10 @@ def order_effects(ruleset, lexicon, generations=None):
                             example = (entry.gloss, "".join(out), "".join(alt))
                 effects.append(OrderEffect(d.name, number, rules[i], rules[i + 1],
                                            changed, example))
-            inputs = outputs
+            # Carry lexical replacements forward, exactly as evolve() does.
+            swaps = d.replacements.get(number, {})
+            inputs = [list(swaps[e.gloss][0]) if e.gloss in swaps else out
+                      for e, out in zip(lexicon, outputs)]
     return effects
 
 

@@ -340,6 +340,19 @@ class EvolutionTests(unittest.TestCase):
         self.assertEqual(data["inventories"]["Eastreach"], evo.inventory_changes("Eastreach"))
         self.assertIn('"gained"', render_html(evo))
 
+    def test_order_effects_follow_replacements(self):
+        lex = [LexEntry("dog", "kwon", "kwon", ["k", "w", "o", "n"])]
+        rs = build_ruleset("P", [{
+            "name": "A",
+            "replacements": [(1, "dog", "pat")],
+            "generations": [["k > x"], ["p > f / _a", "a > o"]],
+        }])
+        [effect] = order_effects(rs, lex)
+        # Generation 2 sees the replacement "pat", where the order matters.
+        self.assertEqual((effect.generation, effect.changed), (2, 1))
+        self.assertEqual(effect.example, ("dog", "fot", "pot"))
+        self.assertEqual(evolve(rs, lex).lookup("dog").reflexes["A"].form, "fot")
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry
