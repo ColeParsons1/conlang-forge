@@ -312,6 +312,14 @@ class EvolutionTests(unittest.TestCase):
             self.assertEqual(set(ch["gained"]), set(ch["phonemes"]) - set(proto))
             self.assertEqual(set(ch["lost"]), set(proto) - set(ch["phonemes"]))
 
+    def test_report_includes_inventories(self):
+        rs, lex = grimm()
+        evo = evolve(rs, lex)
+        data = evolution_data(evo)
+        self.assertEqual(len(data["proto_phonemes"]), 25)
+        self.assertEqual(data["inventories"]["Eastreach"], evo.inventory_changes("Eastreach"))
+        self.assertIn('"gained"', render_html(evo))
+
     def test_mergers_detected(self):
         rs = build_ruleset("Proto", [{"name": "D", "generations": [["e o > a a"]]}])
         from conlang.evolution import LexEntry

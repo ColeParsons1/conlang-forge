@@ -291,7 +291,8 @@ then open http://localhost:8000/lexicon.html. Click any row to see the
 word's etymology in every daughter, generation by generation; type in the
 filter box to search glosses, roots, forms and spellings. Below the lexicon
 are the cognate groups, a sound-correspondence table (switch between first
-and last segments), and every daughter's rule chain with firing counts.
+and last segments), and every daughter's rule chain with firing counts, its
+phoneme count and the phonemes it gained and lost.
 
 ## Sound-change notation
 

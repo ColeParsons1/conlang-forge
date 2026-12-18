@@ -43,6 +43,8 @@ def evolution_data(evo):
         "entries": entries,
         "cognates": cognates,
         "mergers": {lang: evo.mergers(lang) for lang in evo.languages},
+        "proto_phonemes": evo.phonemes(),
+        "inventories": {lang: evo.inventory_changes(lang) for lang in evo.languages},
         "correspondences": {lang: {pos: evo.correspondences(lang, pos)
                                    for pos in ("first", "last")}
                             for lang in evo.languages},
@@ -158,7 +160,9 @@ _PAGE = """<!DOCTYPE html>
   .rules li { margin: 3px 0; }
   .count { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
   .gen { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-top: 8px; }
-  .merge { color: var(--muted); }
+  .merge { color: var(--muted); margin-top: 4px; }
+  .gain { color: var(--l1); }
+  .loss { color: var(--l2); }
   table.corr { width: auto; min-width: 50%; }
   table.corr tbody tr { cursor: default; }
   .corr .n { color: var(--muted); font-size: 12px; margin: 0 10px 0 2px; }
@@ -360,6 +364,16 @@ _PAGE = """<!DOCTYPE html>
       });
       card.appendChild(ol);
     });
+    var inv = data.inventories[l.name];
+    var invLine = el("div", "merge");
+    invLine.appendChild(document.createTextNode(inv.phonemes.length + " phonemes (proto " +
+                                                data.proto_phonemes.length + ")"));
+    [["gained", "+", "gain"], ["lost", "\u2212", "loss"]].forEach(function (g) {
+      if (!inv[g[0]].length) return;
+      invLine.appendChild(document.createTextNode(" \u00b7 " + g[0] + " "));
+      invLine.appendChild(el("span", "ipa " + g[2], inv[g[0]].join(" ")));
+    });
+    card.appendChild(invLine);
     var m = data.mergers[l.name];
     var keys = Object.keys(m);
     card.appendChild(el("div", "merge", keys.length
