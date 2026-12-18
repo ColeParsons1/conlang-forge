@@ -157,11 +157,31 @@ def cmd_trace(args):
     return 0
 
 
+def _read_words(path):
+    """Words from a file (or stdin for "-"): whitespace separated, # comments."""
+    if path == "-":
+        text = sys.stdin.read()
+    else:
+        with open(path, "r", encoding="utf-8") as fh:
+            text = fh.read()
+    words = []
+    for line in text.splitlines():
+        words.extend(line.split("#", 1)[0].split())
+    return [w.lstrip("*") for w in words]
+
+
 def cmd_apply(args):
     inv = Inventory()
     classes = dict(c.split("=", 1) for c in args.cls) if args.cls else None
     rules = [Rule.parse(r, inv, classes) for r in args.rule]
-    for word in args.words:
+    words = list(args.words)
+    if args.words_file:
+        words.extend(_read_words(args.words_file))
+    if not words:
+        print("conlang: no words given (pass them as arguments or with --words-file)",
+              file=sys.stderr)
+        return 2
+    for word in words:
         segs = inv.segment(word)
         steps = [word]
         for rule in rules:
@@ -230,7 +250,8 @@ def main(argv=None):
 
     a = sub.add_parser("apply", help="apply ad-hoc rules to words")
     a.add_argument("rule", action="append", help="a rule, e.g. \"p > f / _V\"")
-    a.add_argument("words", nargs="+")
+    a.add_argument("words", nargs="*")
+    a.add_argument("--words-file", help="read more words from this file ('-' for stdin)")
     a.add_argument("--rule", dest="rule", action="append", help="additional rules, in order")
     a.add_argument("--class", dest="cls", action="append",
                    help="define a class, e.g. --class \"E=e i\"")

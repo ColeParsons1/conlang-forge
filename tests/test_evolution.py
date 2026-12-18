@@ -233,9 +233,9 @@ class EvolutionTests(unittest.TestCase):
 
 
 class CliTests(unittest.TestCase):
-    def run_cli(self, *args):
+    def run_cli(self, *args, stdin=None):
         return subprocess.run([sys.executable, "-m", "conlang"] + list(args), cwd=ROOT,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               universal_newlines=True, timeout=60)
 
     def test_evolve_writes_report(self):
@@ -273,6 +273,20 @@ class CliTests(unittest.TestCase):
         proc = self.run_cli("trace", "--rules", "rules/grimm.py", "father", "--form", "pater")
         self.assertEqual(proc.returncode, 2)
         proc = self.run_cli("trace", "--rules", "rules/grimm.py")
+        self.assertEqual(proc.returncode, 2)
+
+    def test_apply_words_from_file_and_stdin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "words.txt")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("# a word list\naketa keta\n*aketo  # starred proto-forms are fine\n")
+            proc = self.run_cli("apply", "e > ∅ / VC_CV", "--words-file", path)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.splitlines(),
+                             ["aketa > akta", "keta > keta", "aketo > akto"])
+        proc = self.run_cli("apply", "p > f", "apa", "--words-file", "-", stdin="pa\npi\n")
+        self.assertEqual(proc.stdout.splitlines(), ["apa > afa", "pa > fa", "pi > fi"])
+        proc = self.run_cli("apply", "p > f")
         self.assertEqual(proc.returncode, 2)
 
     def test_generate(self):

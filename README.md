@@ -157,6 +157,14 @@ keta > keta
 ```
 
 Chain several with `--rule`, and define classes with `--class "E=e i"`.
+`--words-file FILE` reads a word list (whitespace separated, `#` comments,
+`-` for stdin), so a rule can be tried on a whole list at once:
+
+```
+$ printf 'aketa\nketa\n' | python3 -m conlang apply "e > ∅ / VC_CV" --words-file -
+aketa > akta
+keta > keta
+```
 
 ### Generate fresh roots
 
