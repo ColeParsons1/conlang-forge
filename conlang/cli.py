@@ -8,6 +8,8 @@
     python3 -m conlang check --rules rules/grimm.py
     python3 -m conlang correspond --rules rules/grimm.py --position first
     python3 -m conlang inventory --rules rules/grimm.py
+    python3 -m conlang reconstruct --rules rules/grimm.py
+    python3 -m conlang benchmark --rules rules/grimm.py --words 300 --seed 42
 """
 
 import argparse
@@ -19,6 +21,7 @@ from .evolution import (LexEntry, evolve, lexicon_violations, load_lexicon, load
                         write_daughter_lexicons)
 from .phonemes import Inventory, SegmentError
 from .phonotactics import PhonotacticsError, from_spec
+from .reconstruct import Corpus, reconstruct, score
 from .report import evolution_data, write_csv, write_html, write_markdown
 from .soundchange import Rule, RuleError
 
@@ -275,6 +278,64 @@ def cmd_generate(args):
     return 0
 
 
+def cmd_reconstruct(args):
+    rs, lexicon = _load(args)
+    evo = evolve(rs, lexicon, args.gens)
+    corpora = Corpus.from_evolution(evo)
+    r = reconstruct(corpora, rs.inventory, iterations=args.iters)
+    s = score(r, evo)
+    print("Reconstructed %s from %d daughter lexicons (winning anchor run: %s)"
+          % (rs.proto, len(corpora), r.anchor))
+    if r.dropped:
+        print("non-cognates dropped from %d gloss group(s): %s"
+              % (len(r.dropped), ", ".join(r.dropped)))
+    print()
+    shown = s["words"] if args.all else s["words"][:args.show]
+    for gloss, true, est, e_n, r_n, ln in shown:
+        print("  %-14s *%-12s -> *%-12s  %d/%d" % (gloss, true, est, e_n, ln))
+    if len(shown) < len(s["words"]):
+        print("  ... (%d more)" % (len(s["words"]) - len(shown)))
+    print()
+    print("exact      %d/%d = %.1f%%" % (s["exact"], s["total"], 100 * s["exact_rate"]))
+    print("recovered  %d/%d = %.1f%%  (up to the recoverability class)"
+          % (s["recovered"], s["total"], 100 * s["recovered_rate"]))
+    print("unrecoverable true segments: %.1f%%" % (100 * s["unrecoverable_rate"]))
+    errs = [(w, row) for w, row in s["confusion"].items()
+            if sum(v for k, v in row.items() if k != w)]
+    if errs:
+        print()
+        print("largest confusions (true -> reconstructed: count):")
+        for want, row in sorted(errs, key=lambda kv: -sum(v for k, v in kv[1].items()
+                                                          if k != kv[0]))[:6]:
+            print("  *%-3s -> %s" % (want, " ".join("%s:%d" % kv for kv in
+                                                sorted(row.items(), key=lambda x: -x[1]))))
+    return 0
+
+
+def cmd_benchmark(args):
+    rs = load_ruleset(args.rules)
+    if not rs.phonotactics:
+        print("rule file defines no PHONOTACTICS", file=sys.stderr)
+        return 1
+    ph = from_spec(rs.phonotactics, rs.inventory)
+    words = ph.generate_words(args.words, seed=args.seed)
+    width = len(str(len(words)))
+    entries = [LexEntry("word%0*d" % (width, n + 1), "r%d" % (n + 1), w,
+                        rs.inventory.segment(w)) for n, w in enumerate(words)]
+    evo = evolve(rs, entries, args.gens)
+    corpora = Corpus.from_evolution(evo)
+    r = reconstruct(corpora, rs.inventory, iterations=args.iters)
+    s = score(r, evo)
+    print("%d words, %d daughters, %d generations, anchor %s (seed %d)"
+          % (len(entries), len(corpora),
+             args.gens if args.gens is not None else
+             max(len(d.generations) for d in rs.daughters), r.anchor, args.seed))
+    print("exact      %.1f%%  (%d/%d)" % (100 * s["exact_rate"], s["exact"], s["total"]))
+    print("recovered  %.1f%%  (up to the recoverability class)" % (100 * s["recovered_rate"]))
+    print("unrecoverable true segments: %.1f%%" % (100 * s["unrecoverable_rate"]))
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python3 -m conlang",
                                 description="Constructed-language toolkit")
@@ -342,6 +403,25 @@ def main(argv=None):
     g.add_argument("--seed", type=int, default=0)
     g.add_argument("--tsv", help="also write the words as a starter lexicon TSV")
     g.set_defaults(func=cmd_generate)
+
+    rc = sub.add_parser("reconstruct",
+                        help="rebuild the proto-language from the daughter lexicons alone")
+    rc.add_argument("--rules", required=True)
+    rc.add_argument("--lexicon")
+    rc.add_argument("--gens", type=int, default=None)
+    rc.add_argument("--iters", type=int, default=4, help="EM rounds per anchor run")
+    rc.add_argument("--show", type=int, default=12, help="rows to print")
+    rc.add_argument("--all", action="store_true", help="print every row")
+    rc.set_defaults(func=cmd_reconstruct)
+
+    b = sub.add_parser("benchmark",
+                       help="generate a lexicon, evolve it, reconstruct it, score it")
+    b.add_argument("--rules", required=True)
+    b.add_argument("--words", type=int, default=300, help="words to generate")
+    b.add_argument("--seed", type=int, default=42)
+    b.add_argument("--gens", type=int, default=None)
+    b.add_argument("--iters", type=int, default=4, help="EM rounds per anchor run")
+    b.set_defaults(func=cmd_benchmark)
 
     args = p.parse_args(argv)
     if args.command is None:

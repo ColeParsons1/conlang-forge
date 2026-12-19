@@ -53,7 +53,19 @@ The repository ships a Grimm's-law-flavoured family: **Proto-Aurelic**
   filterable lexicon table, a click-through etymology panel showing every
   intermediate form and rule, cognate-group cards and the sound-change
   chains with fire counts. No external assets.
-- **CLI** (`conlang/cli.py`): `evolve`, `trace`, `apply` and `generate`.
+- **Comparative reconstruction** (`conlang/reconstruct.py`): the
+  comparative method run backwards. Given nothing but the daughter word
+  lists (no etymology, no rules), the engine groups cognates by meaning,
+  aligns them with feature-aware Needleman–Wunsch, and infers the
+  proto-phonemes by kernel-smoothed expectation-maximization over
+  correspondence tables — restarted from every anchor language, with runs
+  scored by regularity minus the directional cost of their implied laws
+  (lenition is cheap, fortition is expensive, and a law shared by two
+  daughters is one innovation, not two). It is graded against the
+  seeded proto: 83.6% of Proto-Aurelic's phonemes recovered exactly from
+  its three daughters, and 91.4% on a 300-word generated family.
+- **CLI** (`conlang/cli.py`): `evolve`, `trace`, `apply`, `generate`,
+  `reconstruct` and `benchmark`.
 
 ## Requirements
 
@@ -308,6 +320,55 @@ Eastreach: 21 phonemes
   lost        bʰ dʰ gʰ kʷ gʷ e eː o oː
 ```
 
+### Reconstruct the proto-language
+
+`reconstruct` throws the etymology away: it reads only the daughter
+lexicons and rebuilds the proto-language, then scores itself against the
+seeded truth:
+
+```
+$ python3 -m conlang reconstruct --rules rules/grimm.py --show 4
+Reconstructed Proto-Aurelic from 3 daughter lexicons (winning anchor run: Southmarch)
+
+  father         *pater        -> *pater         5/5
+  mother         *maːter       -> *maːter        5/5
+  brother        *bʰraːter     -> *braːter       5/6
+  sister         *swesor       -> *swesur        5/6
+  ... (70 more)
+
+exact      320/383 = 83.6%
+recovered  320/383 = 83.6%  (up to the recoverability class)
+unrecoverable true segments: 0.0%
+```
+
+`recovered` counts a phoneme as found if the reconstruction lands in the
+same *recoverability class*: proto distinctions that merged identically
+in every surviving daughter are information-theoretically gone, and no
+method can get them back. On this family the daughters jointly preserve
+every distinction, so the ceiling is 100% and the engine closes 83.6%
+of it. The remaining misses are the context-conditioned laws (Verner
+voicing, P-Celtic kʷ > p, final vowel raising) — the next milestone.
+
+`benchmark` generates a fresh family from the rule file's phonotactics,
+evolves it, reconstructs it and prints the same score, deterministically
+from the seed:
+
+```
+$ python3 -m conlang benchmark --rules rules/grimm.py --words 300 --seed 42
+300 words, 3 daughters, 3 generations, anchor Southmarch (seed 42)
+exact      91.4%  (1469/1608)
+recovered  91.4%  (up to the recoverability class)
+unrecoverable true segments: 0.0%
+```
+
+The tie-break tests in `tests/test_reconstruction.py` encode the
+epistemology of the real method: with two daughters that lenited
+`p t k > f θ x` and a third that changed nothing, the engine
+reconstructs `*pater` — the unchanged daughter is the witness; with
+only the two shifted daughters it reconstructs `*faθer`, which is not a
+miss but the cheaper, equally valid explanation. Preferring the wrong
+label there would be a bug in the other direction.
+
 ## Viewing the report in a browser
 
 `lexicon.html` is committed, so you can look at it straight away:
@@ -463,7 +524,7 @@ keeps its new p), and why Eastreach palatalizes k before front vowels
 $ python3 -m unittest discover -s tests -v
 ...
 ----------------------------------------------------------------------
-Ran 46 tests in 4.7s
+Ran 93 tests in 12.7s
 
 OK
 ```
@@ -473,14 +534,20 @@ insertion, feature bundles and simultaneous application), malformed rules,
 template expansion and syllabification, 3000 generated words with zero
 violations, seeded determinism, rule-order effects, etymology links that
 replay every stage, cognate grouping, the HTML report and the CLI (including
-a check that the committed `lexicon.html` is up to date).
+a check that the committed `lexicon.html` is up to date), plus the
+reconstruction engine: alignment, the tie-break cases, non-cognate
+filtering, accuracy floors on the shipped family, determinism and runtime.
 
 ## Roadmap
 
 - Stress and suprasegmentals, so Verner's law can be stress-conditioned
 - Analogy (paradigm levelling) alongside regular sound change
-- Full-word segment alignment for correspondence tables, then a naive
-  comparative-method reconstruction from daughter forms
+- Context-conditioned correspondence tables in the reconstruction engine,
+  so Verner voicing and final raising stop costing accuracy
+- Sound-law induction: emit the reconstructed rule chains themselves,
+  with feeding/bleeding order relations, not just the proto-forms
+- Larger families (8+ daughters, extinct branches) and 2,000-word
+  lexicons; word-level equivalence scoring against the seeded proto
 
 ## License
 
